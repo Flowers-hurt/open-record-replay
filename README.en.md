@@ -86,7 +86,26 @@ Find `handoff.evidence_package_dir` in the output. It points to `skill-inputs/<s
 
 ## Continuous monitoring and login startup
 
-After installation, **choose one mode** below. You can skip the demo. If REC is already visible, run `orr record stop` before switching modes.
+**To see what you clicked or typed, choose full recording.** Use `--apps-only` to track which apps you used and when. Both modes show REC in the menu bar and save daily sessions.
+
+| What gets recorded | App tracking | Full recording |
+| --- | --- | --- |
+| Start now | `orr record continuous --apps-only` | `orr record continuous` |
+| At login | Starts automatically when configured | Type `YES` at the prompt |
+| Foreground app name | ✅ | ✅ |
+| App switch time | ✅ App change timestamp | ✅ Inferred from window events |
+| Window title | ❌ | ✅ |
+| Mouse clicks | ❌ | ✅ |
+| Clicked control and label | ❌ | ✅ |
+| Typed text | ❌ | ✅ |
+| Keyboard shortcuts | ❌ | ✅ |
+| File selections | ❌ | ✅ |
+| Accessibility (AX) tree | ❌ | ✅ |
+| Automatic daily rotation | ✅ | ✅ |
+
+Brief switches may be missed. Window titles, controls, selections and AX details depend on what each app exposes. Neither mode captures screenshots or video automatically.
+
+If REC is already visible, run `orr record stop` before starting the other mode. Changing login settings leaves the current session unchanged. Actions omitted from earlier sessions cannot be recovered later.
 
 ### Automatically track app changes at login
 
@@ -117,15 +136,60 @@ orr record continuous
 orr autostart enable
 ```
 
-### Check whether recording is active
+### Check the current mode and recorded events
+
+| Question | Command | What to look for |
+| --- | --- | --- |
+| Is recording active now? | `orr record status` | If `recording` is `true`, note the `id` in `sessions`. |
+| Which mode did the latest session use? | `orr session inspect latest` | A `capture_mode` of `apps_only` means app tracking only. |
+| What happens at next login? | `orr autostart status` | When `enabled` is `true`, `apps_only` starts app tracking automatically and `confirm_at_login` prompts for full recording. |
+
+**Match the session IDs first.** The latest session may have ended. The results below describe the active recording only if the ID matches `orr record status`. Otherwise, replace `latest` with the active ID. For a custom directory, pass the same `--out` to both `record status` and `session inspect`.
+
+<details>
+<summary>Copy the command to see the session mode, start time and event counts</summary>
+
+This command reads the event file line by line and prints a summary without typed text or window contents.
 
 ```bash
-orr autostart status
-orr record status
+orr session inspect latest | node -e '
+const fs = require("node:fs");
+const readline = require("node:readline");
+const { session: s } = JSON.parse(fs.readFileSync(0, "utf8"));
+const counts = Object.create(null);
+let captures = [], skipped = 0;
+const lines = readline.createInterface({ input: fs.createReadStream(s.eventsPath) });
+lines.on("line", line => {
+  if (!line.trim()) return;
+  let e;
+  try { e = JSON.parse(line); } catch { skipped++; return; }
+  if (typeof e?.kind !== "string") { skipped++; return; }
+  counts[e.kind] = (counts[e.kind] || 0) + 1;
+  if (e.kind === "recorder.started" && Array.isArray(e.recorder?.captures))
+    captures = e.recorder.captures;
+});
+lines.on("close", () => {
+  const mode = s.capture_mode || (captures.includes("foreground_app") ? "apps_only"
+    : captures.includes("keyboard") && captures.includes("mouse") ? "full" : "unknown");
+  console.log("Session ID", s.id);
+  console.log("Started", new Date(s.startedAt).toLocaleString());
+  console.log("Mode", mode);
+  console.log("Captures", captures);
+  console.table(counts);
+  if (skipped) console.warn("Skipped malformed lines", skipped);
+});
+'
 ```
 
-- `"enabled": true` means login startup is configured. The `apps_only` mode starts app tracking automatically. The `confirm_at_login` mode prompts you.
-- `"recording": true` and REC in the menu bar indicate active recording. Logging out, restarting or a process exit ends the current recording.
+</details>
+
+| Result | Interpretation |
+| --- | --- |
+| `apps_only` with `foreground_app` | Only foreground apps were tracked. For example, 60 `app.changed` events include the first observation. |
+| `full` with `mouse` and `keyboard` | Full recording started. Check the counts for `mouse.click`, `keyboard.text_input` and `keyboard.shortcut` to see what was actually recorded. |
+| `unknown` | Insufficient capture information. A missing `capture_mode` alone does not confirm full recording. |
+
+Counts cover the selected segment only. Each new daily segment starts its own counts.
 
 ### Find today’s recordings
 

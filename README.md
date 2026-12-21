@@ -86,7 +86,26 @@ orr skill prepare latest
 
 ## 持续监控与登录自启
 
-安装后可以直接从这里开始。**选一种模式**，无需先录制演示。如果菜单栏已有 REC，切换模式前先运行 `orr record stop`。
+**想查看点了什么、输入了什么，请选完整持续录制。** 只想知道何时使用过哪些应用，选 `--apps-only`。两种模式都会显示 REC，也都会按天保存。
+
+| 采集内容与启动方式 | 应用监控模式 | 完整持续录制模式 |
+| --- | --- | --- |
+| 立即开始 | `orr record continuous --apps-only` | `orr record continuous` |
+| 配置自启后 | 登录时自动开始 | 登录时输入 `YES` 确认 |
+| 前台应用名称 | ✅ | ✅ |
+| 应用切换时间 | ✅ 记录应用变化时间 | ✅ 根据窗口事件时间判断 |
+| 窗口标题 | ❌ | ✅ |
+| 鼠标点击 | ❌ | ✅ |
+| 点击的控件及标签 | ❌ | ✅ |
+| 键盘输入内容 | ❌ | ✅ |
+| 快捷键 | ❌ | ✅ |
+| 文件选择 | ❌ | ✅ |
+| 辅助功能树（AX） | ❌ | ✅ |
+| 跨天自动归档 | ✅ | ✅ |
+
+短暂的应用切换可能遗漏。窗口标题、控件、选中项和 AX 树的详细程度取决于应用提供的信息。两种模式都不会自动截图或录制视频。
+
+如果菜单栏已有 REC，先运行 `orr record stop`，再启动另一种模式。更改自启配置不会切换当前会话，之前未采集的操作也无法补录。
 
 ### 只记录应用切换，登录后自动开始
 
@@ -117,15 +136,60 @@ orr record continuous
 orr autostart enable
 ```
 
-### 确认是否正在录制
+### 查看当前模式和实际采集内容
+
+| 想知道什么 | 命令 | 看哪个字段 |
+| --- | --- | --- |
+| 现在是否正在录制 | `orr record status` | `recording` 为 `true` 时，记下 `sessions` 中的 `id` |
+| 最近启动的会话是什么模式 | `orr session inspect latest` | `capture_mode` 为 `apps_only` 表示只记录应用切换 |
+| 下次登录如何启动 | `orr autostart status` | `enabled` 为 `true` 时，`apps_only` 自动记录应用切换，`confirm_at_login` 提示确认完整录制 |
+
+**先核对会话 ID。** `latest` 可能是已结束的会话。只有 ID 与 `orr record status` 中的活动会话一致时，下面的结果才代表当前录制。ID 不同就把 `latest` 换成活动会话的 ID。使用自定义目录时，给 `record status` 和 `session inspect` 都加上相同的 `--out`。
+
+<details>
+<summary>复制命令，查看会话模式、开始时间和各类事件数量</summary>
+
+这段命令逐行读取事件文件，只输出摘要，不显示输入原文或窗口内容。
 
 ```bash
-orr autostart status
-orr record status
+orr session inspect latest | node -e '
+const fs = require("node:fs");
+const readline = require("node:readline");
+const { session: s } = JSON.parse(fs.readFileSync(0, "utf8"));
+const counts = Object.create(null);
+let captures = [], skipped = 0;
+const lines = readline.createInterface({ input: fs.createReadStream(s.eventsPath) });
+lines.on("line", line => {
+  if (!line.trim()) return;
+  let e;
+  try { e = JSON.parse(line); } catch { skipped++; return; }
+  if (typeof e?.kind !== "string") { skipped++; return; }
+  counts[e.kind] = (counts[e.kind] || 0) + 1;
+  if (e.kind === "recorder.started" && Array.isArray(e.recorder?.captures))
+    captures = e.recorder.captures;
+});
+lines.on("close", () => {
+  const mode = s.capture_mode || (captures.includes("foreground_app") ? "apps_only"
+    : captures.includes("keyboard") && captures.includes("mouse") ? "full" : "unknown");
+  console.log("会话 ID", s.id);
+  console.log("开始时间", new Date(s.startedAt).toLocaleString());
+  console.log("录制模式", mode);
+  console.log("采集能力", captures);
+  console.table(counts);
+  if (skipped) console.warn("跳过的异常行数", skipped);
+});
+'
 ```
 
-- `"enabled": true` 表示已配置自启。`apps_only` 表示自动记录应用切换，`confirm_at_login` 表示登录时询问。
-- `"recording": true` 和菜单栏 REC 表示当前正在录制。注销、重启或进程退出都会结束本次录制。
+</details>
+
+| 诊断结果 | 如何判断 |
+| --- | --- |
+| `apps_only`，采集能力为 `foreground_app` | 只记录应用切换。例如 `app.changed` 有 60 条，表示记录到 60 次前台应用观察结果，包含首次观察。 |
+| `full`，采集能力包括 `mouse` 和 `keyboard` | 启动了完整录制。查看 `mouse.click`、`keyboard.text_input` 和 `keyboard.shortcut` 的数量，确认实际写入了哪些操作。 |
+| `unknown` | 采集能力信息不足。缺少 `capture_mode` 本身不能证明启动了完整录制。 |
+
+统计仅涵盖所选会话分段。跨天后的新分段会重新计数。
 
 ### 查看今天的记录
 
