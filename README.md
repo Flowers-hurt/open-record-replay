@@ -77,6 +77,20 @@ Agent 可以从事件中查到用户点击的控件、输入的内容和操作�
 
 `events.jsonl` 是最关键的证据。截图不是当前核心录制链路的一部分。
 
+## 全局命令
+
+在仓库根目录执行一次 `npm run global:enable`，之后可在任意目录用 `orr` 代替 `node bin/orr.js`。全局命令默认使用仓库内的 `runs/` 和 `skill-inputs/`。显式传入的相对路径（如 `--out runs`）按当前目录解析，跨目录共用默认数据时请省略这些路径参数。
+
+全局 `orr` 每次成功执行后会检查安装仓库当前分支的 Git 上游，有新提交时自动快进，已是最新版时在终端提示。自动提示写入标准错误。可用 `orr update` 单独检查，或用 `ORR_NO_UPDATE=1 orr record status` 跳过本次自动检查。直接运行 `node bin/orr.js` 仅在指定 `update` 时检查。
+
+```bash
+orr --help
+orr record status
+orr session list
+```
+
+该命令通过 npm 链接当前仓库，请保留仓库并确保 `$(npm prefix -g)/bin` 在 PATH 中。在仓库内执行 `npm run global:disable` 可移除链接。启用或移除链接均不会启动录制或更改登录项。
+
 ## 快速演示
 
 安装并检查项目：
@@ -145,7 +159,7 @@ skill-inputs/<session-id>/
 
 ## 命令行权限
 
-在仓库根目录执行 `npm ci` 和 `npm run build:native`。命令行直接运行 Swift 可执行文件。文件缺失时自动构建，修改 Swift 源码后请重新构建。默认输出位于当前目录的 `runs/` 和 `skill-inputs/`。
+在仓库根目录执行 `npm ci` 和 `npm run build:native`。命令行直接运行 Swift 可执行文件。文件缺失时自动构建，修改 Swift 源码后请重新构建。直接运行 `node bin/orr.js` 时，默认输出位于当前目录的 `runs/` 和 `skill-inputs/`。
 
 | 操作 | 命令 | 检查结果 |
 | --- | --- | --- |
@@ -173,6 +187,8 @@ node bin/orr.js screenshot take
 ## 持续录制，按本地日期归档
 
 `node bin/orr.js record continuous` 启动持续录制，等同于 `record start --daily`。关闭启动命令的终端后录制继续，跨天自动分段。用 `node bin/orr.js record stop` 停止。普通 `record start` 仍使用原来的单会话目录。
+
+运行 `node bin/orr.js autostart enable --apps-only` 后，下次图形登录会打开终端并自动按天记录前台应用切换，无需输入 `YES`。只记录应用名、Bundle ID 和切换时间，菜单栏显示 REC。完整操作录制仍需在登录时确认。
 
 如需在每次登录时收到启动提示，单独执行 `node bin/orr.js autostart enable`。登录后在终端输入 `YES` 才开始持续录制。停止当前录制不会移除下次登录提示。要取消提示，执行 `node bin/orr.js autostart disable`。注销、重启或进程异常退出都会中断录制。
 
@@ -217,7 +233,7 @@ node bin/orr.js record status
 ```
 
 自启默认关闭。启用后，当前用户下次登录 macOS 时，LaunchAgent 会打开终端。
-输入 `YES` 后开始按天录制，直接回车或关闭窗口则跳过。菜单栏仅显示录制状态。
+确认模式下，输入 `YES` 后开始按天录制，直接回车或关闭窗口则跳过。菜单栏仅显示录制状态。
 `autostart status` 检查本地配置文件是否存在。关闭自启只移除后续登录提示，
 当前录制请用 `node bin/orr.js record stop` 停止。若启用时指定了 `--out`，
 查询和停止时也需指定同一目录。移动仓库或更换 Node 路径后，请重新执行启用命令。
@@ -326,6 +342,7 @@ macOS 原生录制器
 
 ## 文档
 
+- [命令行速查表](./docs/cli.md)
 - [安装说明](./docs/install.md)
 - [Agent 使用说明](./docs/agent-integration.md)
 - [录制数据契约](./docs/recording-data-contract.md)

@@ -4,6 +4,10 @@
 
 宿主 Agent 需要能执行本地命令、与用户确认演示进度，并具备自己的技能创建流程。桌面操作由宿主执行。Open Record/Replay 负责记录、校验和打包。
 
+在仓库根目录执行一次 `npm run global:enable`，之后可在任意目录用 `orr` 代替 `node bin/orr.js`。全局命令默认使用仓库内的 `runs/` 和 `skill-inputs/`。显式传入的相对路径（如 `--out runs`）按当前目录解析，跨目录共用默认数据时请省略这些路径参数。
+
+全局 `orr` 每次成功执行后会检查安装仓库当前分支的 Git 上游，有新提交时自动快进，已是最新版时在终端提示。自动提示写入标准错误。可用 `orr update` 单独检查，或用 `ORR_NO_UPDATE=1 orr record status` 跳过本次自动检查。直接运行 `node bin/orr.js` 仅在指定 `update` 时检查。
+
 ## 录制一次演示
 
 在仓库根目录执行以下命令。先检查权限和已有录制，确认用户准备好再启动。
@@ -39,6 +43,8 @@ node bin/orr.js skill prepare latest --runs runs --out skill-inputs
 
 用户明确要求截图时，可单独运行 `node bin/orr.js screenshot take`，从返回的 `path` 读取图片位置。图片不会自动加入技能包。
 
-录制和截图由 CLI 调用 Swift 可执行文件完成。仅截图时检查 `screenCaptureTrusted`，需要时用 `permissions request --screen` 单独申请。事件录制只检查 `recorderReady`。
+录制和截图由 CLI 调用 Swift 可执行文件完成。仅截图时检查 `screenCaptureTrusted`，需要时用 `permissions request --screen` 单独申请。完整操作录制检查 `recorderReady`，仅记录应用切换时无需辅助功能或输入监控权限。
 
 持续录制使用 `record continuous`，与 `record start --daily` 相同。登录提示单独启用，每次登录需输入 `YES` 确认。用 `record stop` 停止当前录制。
+
+运行 `node bin/orr.js autostart enable --apps-only` 后，下次图形登录会打开终端并自动按天记录前台应用切换，无需输入 `YES`。只记录应用名、Bundle ID 和切换时间，菜单栏显示 REC。完整操作录制仍需在登录时确认。

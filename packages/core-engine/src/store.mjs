@@ -1,7 +1,7 @@
 import { appendFile, mkdir, readFile, readdir, rename, stat, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { launchRecorder, nativePermissions } from "./nativeRecorder.mjs";
+import { launchRecorder, nativePermissions, resolveBinary } from "./nativeRecorder.mjs";
 import { randomUUID } from "node:crypto";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -65,13 +65,16 @@ export async function createSession({
   out = "runs",
   recorder = true,
   daily = false,
+  appsOnly = false,
   requestPermissions = false
 } = {}) {
   if (recorder && (await recordingStatus(out)).recording) {
     throw new Error("A recorder is already running in this output directory. Run orr record status.");
   }
   let binary;
-  if (recorder) {
+  if (recorder && appsOnly) {
+    binary = await resolveBinary();
+  } else if (recorder) {
     const permissions = await nativePermissions({ request: requestPermissions });
     binary = permissions.executable;
     if (!permissions.recorderReady) throw new RecorderPermissionError(permissions);
@@ -95,6 +98,7 @@ export async function createSession({
   const session = {
     schema_version: 1,
     kind: "session",
+    ...(appsOnly && { capture_mode: "apps_only" }),
     ...(daily && { day, series_id: id, initial_events_path: eventsPath }),
     id,
     startedAt,
@@ -127,7 +131,7 @@ export async function createSession({
   if (!recorder) return session;
 
   try {
-    await launchRecorder(binary, sessionStatePath(dir), eventsPath, recordingManifestPath);
+    await launchRecorder(binary, sessionStatePath(dir), eventsPath, recordingManifestPath, appsOnly);
     return await readJson(sessionStatePath(dir));
   } catch (error) {
     const state = await readJson(sessionStatePath(dir));
@@ -156,9 +160,9 @@ export class RecorderPermissionError extends Error {
 
 export { nativePermissions as checkNativeMacOSPermissions };
 
-export function matchesRecorderCommand(command, events) {
+export function matchesRecorderCommand(command, events, appsOnly = false) {
   const dir = path.dirname(events);
-  const suffix = "/orr-platform-macos record --session " + sessionStatePath(dir)
+  const suffix = "/orr-platform-macos " + (appsOnly ? "record-apps" : "record") + " --session " + sessionStatePath(dir)
     + " --events " + events + " --manifest " + path.join(dir, "recording_manifest.json");
   return command.trimEnd().endsWith(suffix);
 }
@@ -174,7 +178,7 @@ async function isRecorder(session, out) {
   if (!events) return false;
   try {
     const { stdout } = await execFileAsync("/bin/ps", ["-ww", "-p", String(pid), "-o", "command="]);
-    return matchesRecorderCommand(stdout, events);
+    return matchesRecorderCommand(stdout, events, session.capture_mode === "apps_only");
   } catch (error) {
     if (error.code === 1) return false;
     throw error;

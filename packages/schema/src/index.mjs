@@ -1,6 +1,7 @@
 export const eventKinds = [
   "session.started",
   "session.ended",
+  "app.changed",
   "window.changed",
   "mouse.click",
   "mouse.drag",

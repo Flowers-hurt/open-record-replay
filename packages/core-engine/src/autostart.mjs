@@ -16,22 +16,27 @@ async function install(file, content, mode) {
   await rename(tmp, file);
 }
 
-export async function autostart(action, { home = homedir(), out = "runs" } = {}) {
+export async function autostart(action, { home = homedir(), out = "runs", appsOnly = false } = {}) {
   const library = path.join(home, "Library");
   const plist = path.join(library, "LaunchAgents", label + ".plist");
   const prompt = path.join(library, "Application Support", "Open Record Replay", "Start recording.command");
   if (action === "enable") {
     const command = [
       "#!/bin/sh",
+      ...(appsOnly ? ["# mode: apps_only"] : []),
       "set -eu",
       "test -t 0 || exit 0",
-      "echo 'Open Record/Replay · 持续录制会按天保存键盘输入、鼠标操作和窗口内容。'",
+      appsOnly
+        ? "echo 'Open Record/Replay · 自动按天记录前台应用切换时间，不采集输入和窗口内容。'"
+        : "echo 'Open Record/Replay · 持续录制会按天保存键盘输入、鼠标操作和窗口内容。'",
       "echo " + quote("停止录制请在项目目录运行 node bin/orr.js record stop --out " + quote(path.resolve(out))),
-      "printf '开始录制？输入 YES 确认，直接回车跳过。 '",
-      "IFS= read -r answer || exit 0",
-      '[ "$answer" = YES ] || exit 0',
+      ...(appsOnly ? [] : [
+        "printf '开始录制？输入 YES 确认，直接回车跳过。 '",
+        "IFS= read -r answer || exit 0",
+        '[ "$answer" = YES ] || exit 0',
+      ]),
       "cd " + quote(project),
-      "exec " + quote(process.execPath) + " bin/orr.js record continuous --out " + quote(path.resolve(out)),
+      "exec " + quote(process.execPath) + " bin/orr.js record continuous " + (appsOnly ? "--apps-only " : "") + "--out " + quote(path.resolve(out)),
       ""
     ].join("\n");
     await install(prompt, command, 0o700);
@@ -51,9 +56,12 @@ export async function autostart(action, { home = homedir(), out = "runs" } = {})
   } else if (action !== "status") {
     throw new Error("Usage: orr autostart enable|disable|status");
   }
-  const present = async file => readFile(file, "utf8").then(Boolean).catch(error => {
+  const read = async file => readFile(file, "utf8").catch(error => {
     if (error.code === "ENOENT") return false;
     throw error;
   });
-  return { enabled: await present(plist) && await present(prompt), mode: "confirm_at_login", plist, prompt };
+  const script = await read(prompt);
+  const enabled = Boolean(script && await read(plist));
+  const mode = script && script.startsWith("#!/bin/sh\n# mode: apps_only\n") ? "apps_only" : "confirm_at_login";
+  return { enabled, mode, plist, prompt };
 }

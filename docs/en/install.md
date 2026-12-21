@@ -4,6 +4,22 @@
 
 Open Record/Replay runs locally on macOS. The CLI is the primary entry point.
 
+## Global command
+
+After running `npm run global:enable` once in the repository root, use `orr` from any directory in place of `node bin/orr.js`. The linked command defaults to the repository’s `runs/` and `skill-inputs/`. Explicit relative paths such as `--out runs` resolve from the current directory. Omit these flags to share defaults across directories.
+
+After each successful global command, `orr` checks the checkout’s Git upstream and fast-forwards when possible. Update messages go to stderr. Run `orr update` to check explicitly or `ORR_NO_UPDATE=1 orr record status` to skip the automatic check. Direct `node bin/orr.js` calls only check when given `update`.
+
+Use a trusted upstream. Updates apply on the next invocation. Tracked edits and diverged branches block fast-forwarding. Automatic failures leave the command result intact. Explicit checks exit nonzero on failure. If prompted, run `npm ci` or `npm run build:native` in the checkout.
+
+```bash
+orr --help
+orr record status
+orr session list
+```
+
+This links the checkout using npm. Keep it in place and include `$(npm prefix -g)/bin` in your PATH. Run `npm run global:disable` in the repository to unlink. Neither command changes login settings or starts recording.
+
 ## Requirements
 
 - macOS 14 or later.
@@ -150,6 +166,10 @@ skill-inputs/<session-id>/
 ## Daily recording and login
 
 Use `node bin/orr.js record continuous` for ongoing recording with local-day rotation. This is equivalent to `record start --daily`. Closing the launching terminal leaves the recorder running. Use `node bin/orr.js record stop` to stop it. Plain `record start` keeps its original layout.
+
+Run `node bin/orr.js autostart enable --apps-only` to open Terminal and automatically log foreground app changes at each graphical login. This daily mode records app names, bundle IDs and timestamps, shows REC and skips the prompt. Full recording at login still requires `YES`.
+
+Run `npm run build:native` after upgrading. Check `autostart status` for `enabled: true` and `mode: "apps_only"`. Use `record continuous --apps-only` to start now. Run `autostart enable` without the flag to restore confirmation. Stop the active session separately with `record stop`.
 
 Run `node bin/orr.js autostart enable` separately for a Terminal prompt at login. Type `YES` to start continuous recording. Stopping a recording leaves future prompts enabled. Use `node bin/orr.js autostart disable` to remove them. Logout, reboot or process failure interrupts recording.
 

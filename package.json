@@ -18,6 +18,8 @@
     "check": "npm test && npm run build:native",
     "test:native": "sh scripts/test-native.sh",
     "test": "node --test tests/*.test.mjs",
+    "global:enable": "npm link --offline --ignore-scripts --no-audit --no-fund",
+    "global:disable": "npm uninstall -g open-record-replay --offline --ignore-scripts --no-audit --no-fund",
     "orr": "node ./bin/orr.js"
   },
   "dependencies": {

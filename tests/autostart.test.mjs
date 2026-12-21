@@ -39,3 +39,26 @@ test("an unrelated PID does not count as an active recorder", async t => {
   await writeJson(path.join(path.dirname(session.eventsPath), "orr_session.json"), session);
   assert.equal((await recordingStatus(out)).recording, false);
 });
+
+test("apps-only login is explicit, reversible and uses daily recording", async t => {
+  const home = await mkdtemp(path.join(tmpdir(), "orr-login-"));
+  t.after(() => rm(home, { recursive: true, force: true }));
+  const cli = (...args) => JSON.parse(execFileSync(process.execPath, [path.resolve("bin/orr.js"), ...args],
+    { cwd: home, env: { ...process.env, HOME: home } }));
+  const out = "today's runs";
+  const config = cli("autostart", "enable", "--apps-only", "--out", out);
+  assert.equal(config.enabled, true);
+  assert.equal(cli("autostart", "status").mode, "apps_only");
+  execFileSync("/usr/bin/plutil", ["-lint", config.plist]);
+  execFileSync("/bin/sh", ["-n", config.prompt]);
+  const script = await readFile(config.prompt, "utf8");
+  assert.doesNotMatch(script, /YES|read -r|request-permissions/);
+  assert.match(script, /record continuous --apps-only --out/);
+  const session = cli("record", "continuous", "--apps-only", "--no-recorder", "--out", out).session;
+  assert.equal(session.capture_mode, "apps_only");
+  assert.equal(session.series_id, session.id);
+  cli("record", "stop", "--out", out);
+  assert.equal(cli("autostart", "enable").mode, "confirm_at_login");
+  assert.match(await readFile(config.prompt, "utf8"), /YES/);
+  assert.equal(cli("autostart", "disable").enabled, false);
+});

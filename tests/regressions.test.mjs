@@ -55,6 +55,10 @@ test("PID matching checks the entire recorder argument list, including paths wit
   const events = dir + "/events.jsonl";
   const cmd = `/bin/orr-platform-macos record --session ${dir}/orr_session.json --events ${events} --manifest ${dir}/recording_manifest.json`;
   assert.equal(matchesRecorderCommand(cmd + "\n", events), true);
+  const apps = cmd.replace(" record --session ", " record-apps --session ");
+  assert.equal(matchesRecorderCommand(apps, events, true), true);
+  assert.equal(matchesRecorderCommand(apps, events), false);
+  assert.equal(matchesRecorderCommand(cmd, events, true), false);
   assert.equal(matchesRecorderCommand(cmd + " other", events), false);
   assert.equal(matchesRecorderCommand(cmd, "/other/events.jsonl"), false);
 });

@@ -31,3 +31,5 @@ node bin/orr.js skill prepare latest --runs .tmp-release --out .tmp-release/pack
 写明当前为 macOS 原生录制器和命令行工具，需辅助功能与输入监控权限。说明原始事件可能含敏感内容，部分 Electron 或网页控件的识别精度有限。技能生成与执行依赖宿主，项目未提供独立的确定性回放引擎。
 
 原生代码变更后运行 `npm run build:native`、`npm run test:native` 和 `node bin/orr.js --help`。
+
+- [ ] 在测试账户中验证 `autostart enable --apps-only` 免确认启动、REC 提示、仅记录应用切换、跨天、停止、切换模式和移除配置。

@@ -84,3 +84,7 @@ target metadata, selection metadata, keyboard activity and at least 1,000 AX cha
 Keep completed sessions in their UUID directories. The reader resolves local event and manifest files after relocation. Listing skips malformed metadata with a warning. Invalid event rows report file and line number. Packaging requires a completed session and a separate destination. The five public fields include a package-relative `eventsPath` of `events.jsonl`. Raw event data is unchanged.
 
 Screenshots use local paths of the form `runs/screenshots/YYYY-MM-DD/screenshot_YYYY-MM-DD_HH-mm-ss.png` with a numeric suffix on collision. The response includes UTC `captured_at` and local `day`. Session IDs and quality metrics are unaffected.
+
+Run `node bin/orr.js autostart enable --apps-only` to open Terminal and automatically log foreground app changes at each graphical login. This daily mode records app names, bundle IDs and timestamps, shows REC and skips the prompt. Full recording at login still requires `YES`.
+
+With `capture_mode: "apps_only"`, the recorder samples the foreground app every 0.75 seconds and emits `app.changed` on first observation and changes. Brief switches may be missed. No input tap, AX tree or screenshots are used. App history can be sensitive. Full workflow validation expects additional events.

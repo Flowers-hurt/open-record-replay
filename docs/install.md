@@ -2,6 +2,22 @@
 
 [中文首页](../README.md) · [English](en/install.md)
 
+## 全局命令
+
+在仓库根目录执行一次 `npm run global:enable`，之后可在任意目录用 `orr` 代替 `node bin/orr.js`。全局命令默认使用仓库内的 `runs/` 和 `skill-inputs/`。显式传入的相对路径（如 `--out runs`）按当前目录解析，跨目录共用默认数据时请省略这些路径参数。
+
+全局 `orr` 每次成功执行后会检查安装仓库当前分支的 Git 上游，有新提交时自动快进，已是最新版时在终端提示。自动提示写入标准错误。可用 `orr update` 单独检查，或用 `ORR_NO_UPDATE=1 orr record status` 跳过本次自动检查。直接运行 `node bin/orr.js` 仅在指定 `update` 时检查。
+
+请使用可信的上游仓库。更新在下次调用时生效。已跟踪文件有未提交修改或分支分叉时会暂停更新。自动检查失败不改变原命令结果，单独检查失败则返回非零退出码。若提示依赖或原生代码变化，请在仓库内按提示执行 `npm ci` 或 `npm run build:native`。
+
+```bash
+orr --help
+orr record status
+orr session list
+```
+
+该命令通过 npm 链接当前仓库，请保留仓库并确保 `$(npm prefix -g)/bin` 在 PATH 中。在仓库内执行 `npm run global:disable` 可移除链接。启用或移除链接均不会启动录制或更改登录项。
+
 ## 环境与安装
 
 需要 macOS 14 或更高版本、Node.js 18+ 和 Swift 5.10+。可通过 Xcode 或命令行工具安装 Swift。原生测试另需 Swift 6 和 Swift Testing。
@@ -25,7 +41,7 @@ node bin/orr.js permissions check
 
 ## 命令行权限
 
-在仓库根目录执行 `npm ci` 和 `npm run build:native`。命令行直接运行 Swift 可执行文件。文件缺失时自动构建，修改 Swift 源码后请重新构建。默认输出位于当前目录的 `runs/` 和 `skill-inputs/`。
+在仓库根目录执行 `npm ci` 和 `npm run build:native`。命令行直接运行 Swift 可执行文件。文件缺失时自动构建，修改 Swift 源码后请重新构建。直接运行 `node bin/orr.js` 时，默认输出位于当前目录的 `runs/` 和 `skill-inputs/`。
 
 | 操作 | 命令 | 检查结果 |
 | --- | --- | --- |
@@ -54,6 +70,10 @@ node bin/orr.js screenshot take
 
 `node bin/orr.js record continuous` 启动持续录制，等同于 `record start --daily`。关闭启动命令的终端后录制继续，跨天自动分段。用 `node bin/orr.js record stop` 停止。普通 `record start` 仍使用原来的单会话目录。
 
+运行 `node bin/orr.js autostart enable --apps-only` 后，下次图形登录会打开终端并自动按天记录前台应用切换，无需输入 `YES`。只记录应用名、Bundle ID 和切换时间，菜单栏显示 REC。完整操作录制仍需在登录时确认。
+
+升级后先运行 `npm run build:native`。用 `autostart status` 核对 `enabled: true` 和 `mode: "apps_only"`。立即启动可用 `record continuous --apps-only`。重新执行不带该选项的 `autostart enable` 可恢复确认模式。请用 `record stop` 单独停止当前会话。
+
 如需在每次登录时收到启动提示，单独执行 `node bin/orr.js autostart enable`。登录后在终端输入 `YES` 才开始持续录制。停止当前录制不会移除下次登录提示。要取消提示，执行 `node bin/orr.js autostart disable`。注销、重启或进程异常退出都会中断录制。
 
 | 用途 | 启动命令 | 会话目录 |
@@ -77,17 +97,18 @@ node bin/orr.js record stop
 
 同一天多次启动会生成多个 ID。跨午夜时自动结束前一段并新建当天会话，休眠期间跳过的日期不会补建空目录。可用启动时的 ID 停止整个连续录制。查看、验证和打包则按单段 ID 操作，详见[录制数据契约](recording-data-contract.md)。
 
-## 登录时打开录制提示
+## 登录时启动录制
 
 自启默认关闭。按需执行下表中的单条命令。
 
 | 命令 | 作用 |
 | --- | --- |
 | `node bin/orr.js autostart enable` | 安装当前用户的登录提示，从下次图形登录起生效 |
+| `node bin/orr.js autostart enable --apps-only` | 从下次登录起自动记录前台应用切换 |
 | `node bin/orr.js autostart status` | 检查配置文件与启动脚本是否存在且非空 |
 | `node bin/orr.js autostart disable` | 移除后续登录提示，当前录制继续运行 |
 
-登录时终端会询问是否开始按天录制。输入大写 `YES` 并回车才开始，直接回车或关闭窗口即可跳过。要结束正在进行的录制，请执行 `node bin/orr.js record stop`。
+确认模式下，登录时终端会询问是否开始按天录制。输入大写 `YES` 并回车才开始，直接回车或关闭窗口即可跳过。要结束正在进行的录制，请执行 `node bin/orr.js record stop`。
 
 配置写入当前用户的两个文件。
 
@@ -98,7 +119,7 @@ node bin/orr.js record stop
 
 ## 排查问题
 
-- **已启用但没有录制**。检查是否在登录时确认、启动命令的终端是否具备权限，以及查询目录是否正确。用 `record status` 确认进程。
+- **已启用但没有录制**。检查所选模式、确认模式下是否输入 YES、启动命令的终端是否具备权限，以及查询目录是否正确。用 `record status` 确认进程。
 - **缺少键鼠事件**。从实际启动录制的终端重新执行权限检查。
 - **只想验证文件读写**。以下命令仅生成会话边界，不会采集桌面活动，质量校验预期会失败。
 

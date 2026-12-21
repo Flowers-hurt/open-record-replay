@@ -6,6 +6,8 @@ Open Record/Replay captures local desktop activity. Treat recordings as sensitiv
 
 ## Sensitive Data
 
+Run `node bin/orr.js autostart enable --apps-only` to open Terminal and automatically log foreground app changes at each graphical login. This daily mode records app names, bundle IDs and timestamps, shows REC and skips the prompt. Full recording at login still requires `YES`.
+
 `events.jsonl` can contain:
 
 - Window titles.
@@ -40,4 +42,4 @@ Live capture requires permission checks. Remove personal directory names from di
 
 Manual screenshots may require additional Screen Recording permission. Treat the PNG files as sensitive and keep them out of version control.
 
-The CLI invokes a Swift executable for recording and screenshots. For screenshots check `screenCaptureTrusted` and request access separately with `permissions request --screen`. Event recording uses `recorderReady`.
+The CLI invokes a Swift executable for recording and screenshots. For screenshots check `screenCaptureTrusted` and request access separately with `permissions request --screen`. Full recording checks `recorderReady`. App-only tracking requires neither Accessibility nor Input Monitoring.

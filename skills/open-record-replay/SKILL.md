@@ -7,6 +7,10 @@ description: 当用户希望演示 macOS 桌面操作、录制工作流或根据
 
 在仓库根目录运行命令。仅在用户明确希望录制且已准备好时开始。录制器提供操作证据，最终技能由宿主创建。
 
+在仓库根目录执行一次 `npm run global:enable`，之后可在任意目录用 `orr` 代替 `node bin/orr.js`。全局命令默认使用仓库内的 `runs/` 和 `skill-inputs/`。显式传入的相对路径（如 `--out runs`）按当前目录解析，跨目录共用默认数据时请省略这些路径参数。
+
+全局 `orr` 每次成功执行后会检查安装仓库当前分支的 Git 上游，有新提交时自动快进，已是最新版时在终端提示。自动提示写入标准错误。可用 `orr update` 单独检查，或用 `ORR_NO_UPDATE=1 orr record status` 跳过本次自动检查。直接运行 `node bin/orr.js` 仅在指定 `update` 时检查。
+
 ## 录制演示
 
 1. 执行 `node bin/orr.js permissions check`。若 `permissions.recorderReady` 为 `false`，执行 `node bin/orr.js permissions request`，说明缺失的权限，等待用户开启后复查。
@@ -32,3 +36,5 @@ description: 当用户希望演示 macOS 桌面操作、录制工作流或根据
 录制和截图由 CLI 调用 Swift 可执行文件完成。仅截图时检查 `screenCaptureTrusted`，需要时用 `permissions request --screen` 单独申请。事件录制只检查 `recorderReady`。
 
 持续录制使用 `record continuous`，与 `record start --daily` 相同。登录提示单独启用，每次登录需输入 `YES` 确认。用 `record stop` 停止当前录制。
+
+运行 `node bin/orr.js autostart enable --apps-only` 后，下次图形登录会打开终端并自动按天记录前台应用切换，无需输入 `YES`。只记录应用名、Bundle ID 和切换时间，菜单栏显示 REC。完整操作录制仍需在登录时确认。

@@ -1,3 +1,4 @@
+import path from "node:path";
 import { takeScreenshot } from "../../core-engine/src/screenshot.mjs";
 import { autostart } from "../../core-engine/src/autostart.mjs";
 import {
@@ -14,7 +15,7 @@ import { compareRecordingToSource, listQualitySources } from "../../core-engine/
 import { prepareSkillEvidencePackage } from "../../core-engine/src/skillPackage.mjs";
 import { redactionPreview } from "../../privacy/src/index.mjs";
 
-export async function main(argv) {
+export async function main(argv, defaultRoot) {
   const [area, command, ...rest] = argv;
   if (!area || area === "help" || area === "--help" || area === "-h") return printHelp();
 
@@ -22,14 +23,14 @@ export async function main(argv) {
   const commands = {
     "permissions check": [permissionsCheck],
     "permissions request": [permissionsRequest, ["screen"]],
-    "autostart enable": [options => autostart("enable", { out: options.out }), ["out"]],
+    "autostart enable": [options => autostart("enable", { out: options.out, appsOnly: options["apps-only"] }), ["out", "apps-only"]],
     "autostart status": [() => autostart("status")],
     "autostart disable": [() => autostart("disable")],
     "screenshot take": [takeScreenshot, ["out", "display"]],
     "record status": [options => recordingStatus(options.out), ["out"]],
     "record start": [recordStart, ["name", "out", "daily", "no-recorder", "request-permissions"]],
     "record continuous": [options => recordStart({ ...options, daily: true }),
-      ["name", "out", "no-recorder", "request-permissions"]],
+      ["name", "out", "no-recorder", "apps-only", "request-permissions"]],
     "record stop": [recordStop, ["out"], 1],
     "session list": [sessionList, ["out", "date"]],
     "session inspect": [sessionInspect, ["out"], 1],
@@ -43,6 +44,10 @@ export async function main(argv) {
   if (!commands[key]) throw new Error("Unknown command: " + key);
   const [handler, allowed = [], maxArgs = 0] = commands[key];
   const options = parseOptions(rest, allowed);
+  if (defaultRoot) {
+    if (allowed.includes("runs")) options.runs ??= path.join(defaultRoot, "runs");
+    if (allowed.includes("out")) options.out ??= path.join(defaultRoot, key === "skill prepare" ? "skill-inputs" : "runs");
+  }
   if (options._.length > maxArgs) throw new Error("Unexpected arguments for " + key);
   return print(await handler(options));
 }
@@ -53,6 +58,7 @@ async function recordStart(options) {
     out: options.out ?? "runs",
     recorder: !options["no-recorder"],
     daily: Boolean(options.daily),
+    appsOnly: Boolean(options["apps-only"]),
     requestPermissions: Boolean(options["request-permissions"])
   });
   return { session_id: session.id, session };
@@ -135,7 +141,7 @@ function parseOptions(args, allowed) {
     const key = arg.slice(2);
     if (!allowed.includes(key)) throw new Error("Unknown option: " + arg);
     if (Object.hasOwn(parsed, key)) throw new Error("Duplicate option: " + arg);
-    if (["daily", "no-recorder", "request-permissions", "screen"].includes(key)) {
+    if (["daily", "apps-only", "no-recorder", "request-permissions", "screen"].includes(key)) {
       parsed[key] = true;
       continue;
     }
@@ -153,16 +159,23 @@ function print(value) {
 function printHelp() {
   console.log(`Open Record/Replay CLI
 
+Run npm run global:enable once in the repository to use orr from any directory.
+Linked orr defaults to runs/ and skill-inputs/ in the repository.
+Explicit relative paths and node bin/orr.js defaults use the current directory.
+
 Commands:
+  orr update  (fetch and fast-forward the configured upstream)
+      Linked orr also checks after successful commands. Skip with ORR_NO_UPDATE=1.
   orr permissions check
   orr permissions request [--screen]  (request only Screen Recording with --screen)
   orr screenshot take [--display 1] [--out runs/]
   orr record start --name screen-activity --out runs/ [--daily] [--request-permissions] [--no-recorder]
-  orr record continuous [--name activity] [--out runs/] [--request-permissions] [--no-recorder]
+  orr record continuous [--apps-only] [--name activity] [--out runs/] [--request-permissions] [--no-recorder]
       Record until stopped, with a new session each local day. Login prompts are opt-in.
   orr record stop [session-id] [--out runs/]
   orr record status [--out runs/]
-  orr autostart enable [--out runs/]  (prompt in Terminal at next login)
+  orr autostart enable [--apps-only] [--out runs/]
+      --apps-only starts foreground app tracking automatically at login. Full recording requires YES.
   orr autostart status
   orr autostart disable
   orr session list [--date YYYY-MM-DD] [--out runs/]

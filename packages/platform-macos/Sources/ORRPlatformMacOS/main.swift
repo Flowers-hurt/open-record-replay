@@ -70,7 +70,12 @@ final class NativeRecorder {
     var lastClickAt: Date?
     var eventTap: CFMachPort?
 
-    init(sessionPath: String, eventsPath: String, manifestPath: String?) {
+    let appsOnly: Bool
+    var previousAppPID: pid_t?
+    var captures: [String] { appsOnly ? ["foreground_app"] : ["ax_full_tree", "mouse", "keyboard", "selection"] }
+
+    init(sessionPath: String, eventsPath: String, manifestPath: String?, appsOnly: Bool = false) {
+        self.appsOnly = appsOnly
         self.day = readJSONObject(path: sessionPath)?["day"] as? String
         self.sessionPath = sessionPath
         self.eventsPath = eventsPath
@@ -103,7 +108,7 @@ final class NativeRecorder {
         sigint.setEventHandler { [weak self] in self?.finish(endReason: "recording_controls_stopped", status: "completed", stopSource: "signal") }
         sigint.resume()
 
-        guard currentPermissionStatus(request: false).recorderReady else {
+        guard appsOnly || currentPermissionStatus(request: false).recorderReady else {
             finish(endReason: "permissions_missing", status: "failed", stopSource: "startup")
             return
         }
@@ -116,10 +121,12 @@ final class NativeRecorder {
             finish(endReason: lock < 0 ? "lock_unavailable" : "recorder_busy", status: "failed", stopSource: "startup")
             return
         }
-        installEventTap()
-        guard let eventTap, CGEvent.tapIsEnabled(tap: eventTap) else {
-            finish(endReason: "event_tap_unavailable", status: "failed", stopSource: "startup")
-            return
+        if !appsOnly {
+            installEventTap()
+            guard let eventTap, CGEvent.tapIsEnabled(tap: eventTap) else {
+                finish(endReason: "event_tap_unavailable", status: "failed", stopSource: "startup")
+                return
+            }
         }
         state["recorder"] = ["kind": "native-macos-recorder", "pid": getpid(), "started_at": isoNow()]
         guard writeJSONObject(state, path: sessionPath) else {
@@ -129,16 +136,17 @@ final class NativeRecorder {
         let initialPath = sessionPath
         rotateIfNeeded()
         if sessionPath == initialPath {
-            writeRow([
+            var event: [String: Any] = [
                 "kind": "recorder.started", "timestamp": isoNow(),
-                "recorder": ["kind": "native-macos-recorder",
-                             "captures": ["ax_full_tree", "mouse", "keyboard", "selection"]],
-                "permissions": ["accessibilityTrusted": true, "inputMonitoringTrusted": true]
-            ])
+                "recorder": ["kind": "native-macos-recorder", "captures": captures] as [String: Any]
+            ]
+            if !appsOnly {
+                event["permissions"] = ["accessibilityTrusted": true, "inputMonitoringTrusted": true]
+            }
+            writeRow(event)
         }
         FileHandle.standardOutput.write(Data("ready\n".utf8))
-        captureWindowIfChanged(force: true)
-        pollSelectionIfChanged()
+        observe(force: true)
 
         Timer.scheduledTimer(withTimeInterval: 0.75, repeats: true) { [weak self] timer in
             guard let self else { return }
@@ -147,14 +155,31 @@ final class NativeRecorder {
                 return
             }
             self.rotateIfNeeded()
-            self.flushKeyboardBufferIfIdle()
-            self.captureWindowIfChanged(force: false)
-            self.pollSelectionIfChanged()
+            self.observe(force: false)
         }
 
         withExtendedLifetime((self, sigterm, sigint)) {
             NSApplication.shared.run()
         }
+    }
+
+    func observe(force: Bool) {
+        if appsOnly {
+            if let app = NSWorkspace.shared.frontmostApplication {
+                recordApp(pid: app.processIdentifier, name: app.localizedName ?? "", bundleID: app.bundleIdentifier ?? "")
+            }
+            return
+        }
+        if !force { flushKeyboardBufferIfIdle() }
+        captureWindowIfChanged(force: force)
+        pollSelectionIfChanged()
+    }
+
+    func recordApp(pid: pid_t, name: String, bundleID: String) {
+        guard appsOnly, previousAppPID != pid else { return }
+        append(["kind": "app.changed", "timestamp": isoNow(),
+                "app": ["name": name, "bundle_id": bundleID]])
+        previousAppPID = pid
     }
 
     func finish(endReason: String, status: String, stopSource: String) {
@@ -1475,13 +1500,13 @@ case "permissions-check":
     printJSON(currentPermissionStatus(request: false))
 case "permissions-request":
     printJSON(currentPermissionStatus(request: true))
-case "record":
+case "record", "record-apps":
     let options = parseArgs(Array(args.dropFirst()))
     guard let session = options["session"], let events = options["events"] else {
         FileHandle.standardError.write("Usage: orr-platform-macos record --session <orr_session.json> --events <events.jsonl> [--manifest <recording_manifest.json>]\n".data(using: .utf8)!)
         exit(2)
     }
-    NativeRecorder(sessionPath: session, eventsPath: events, manifestPath: options["manifest"]).run()
+    NativeRecorder(sessionPath: session, eventsPath: events, manifestPath: options["manifest"], appsOnly: args.first == "record-apps").run()
 case "active-window-tree":
     let trusted = AXIsProcessTrusted()
     let inputTrusted = CGPreflightListenEventAccess()

@@ -7,7 +7,7 @@ import { promisify } from "node:util";
 const execute = promisify(execFile);
 const packageDir = fileURLToPath(new URL("../../platform-macos/", import.meta.url));
 
-async function resolveBinary() {
+export async function resolveBinary() {
   const file = path.join(packageDir, ".build/debug/orr-platform-macos");
   try {
     return await realpath(file);
@@ -72,8 +72,8 @@ export function waitForReady(child, timeout = 15000) {
   });
 }
 
-export async function launchRecorder(binary, state, events, manifest) {
-  const child = spawn(binary, ["record", "--session", state, "--events", events, "--manifest", manifest],
+export async function launchRecorder(binary, state, events, manifest, appsOnly = false) {
+  const child = spawn(binary, [appsOnly ? "record-apps" : "record", "--session", state, "--events", events, "--manifest", manifest],
     { detached: true, stdio: ["ignore", "pipe", "ignore"] });
   try {
     await waitForReady(child);

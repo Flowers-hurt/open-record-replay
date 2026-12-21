@@ -3,6 +3,26 @@ import Testing
 @testable import ORRPlatformMacOS
 
 struct DailyTests {
+    @Test func applicationChangesOnly() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try Data().write(to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let recorder = NativeRecorder(sessionPath: url.path + ".json", eventsPath: url.path,
+                                      manifestPath: nil, appsOnly: true)
+        #expect(recorder.captures == ["foreground_app"])
+        for pid: pid_t in [1, 1, 2] {
+            recorder.recordApp(pid: pid, name: "Example", bundleID: "org.example")
+        }
+        let lines = try String(contentsOf: url, encoding: .utf8).split(separator: "\n")
+        #expect(lines.count == 2)
+        for line in lines {
+            let event = try #require(JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any])
+            #expect(Set(event.keys) == ["id", "timestamp", "kind", "app"])
+            #expect(event["kind"] as? String == "app.changed")
+            #expect(event["app"] as? [String: String] == ["name": "Example", "bundle_id": "org.example"])
+        }
+    }
+
     @Test func testMidnightAndWake() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

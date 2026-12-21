@@ -59,3 +59,7 @@ Raw recordings and evidence packages are retained locally until manually removed
 A single build serves both preflight and launch. The native recorder verifies permissions, locks the output directory, enables the event tap and atomically publishes its PID before sending `ready` on standard output. The CLI reports timeout or early exit. Process exit releases the lock. A failed event write stops capture and attempts to mark the session failed.
 
 The standalone `screenshot take` command invokes the native Swift executable to use ScreenCaptureKit, checks the PNG header and creates the destination exclusively without starting the Swift recorder.
+
+Run `node bin/orr.js autostart enable --apps-only` to open Terminal and automatically log foreground app changes at each graphical login. This daily mode records app names, bundle IDs and timestamps, shows REC and skips the prompt. Full recording at login still requires `YES`.
+
+With `capture_mode: "apps_only"`, the recorder samples the foreground app every 0.75 seconds and emits `app.changed` on first observation and changes. Brief switches may be missed. No input tap, AX tree or screenshots are used. App history can be sensitive. Full workflow validation expects additional events.

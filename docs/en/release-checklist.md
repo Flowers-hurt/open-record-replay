@@ -83,3 +83,5 @@ files. `autostart disable` removes future prompts and leaves active recordings a
 Raw recordings and evidence packages are retained locally until manually removed.
 
 After native edits, run `npm run build:native`, `npm run test:native` and `node bin/orr.js --help`.
+
+- [ ] Test `autostart enable --apps-only` in a test account. Verify REC, app changes only, daily rotation, stop, mode switching and removal.

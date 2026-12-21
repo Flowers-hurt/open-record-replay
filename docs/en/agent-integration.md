@@ -14,6 +14,10 @@ skill-inputs/<session-id>/
 
 Use [./skill-guide.md](./skill-guide.md) as the host-agent instruction template. It is the equivalent of the official Record & Replay skill instructions, but mapped to this project's CLI.
 
+After running `npm run global:enable` once in the repository root, use `orr` from any directory in place of `node bin/orr.js`. The linked command defaults to the repository’s `runs/` and `skill-inputs/`. Explicit relative paths such as `--out runs` resolve from the current directory. Omit these flags to share defaults across directories.
+
+After each successful global command, `orr` checks the checkout’s Git upstream and fast-forwards when possible. Update messages go to stderr. Run `orr update` to check explicitly or `ORR_NO_UPDATE=1 orr record status` to skip the automatic check. Direct `node bin/orr.js` calls only check when given `update`.
+
 ## Integration Contract
 
 An agent integration needs:
@@ -123,4 +127,6 @@ Wait for successful startup before asking for a demonstration. Package only comp
 
 For an explicit screenshot request, run `node bin/orr.js screenshot take` and read the returned `path`. The image stays outside the skill package.
 
-The CLI invokes a Swift executable for recording and screenshots. For screenshots check `screenCaptureTrusted` and request access separately with `permissions request --screen`. Event recording uses `recorderReady`.
+The CLI invokes a Swift executable for recording and screenshots. For screenshots check `screenCaptureTrusted` and request access separately with `permissions request --screen`. Full recording checks `recorderReady`. App-only tracking requires neither Accessibility nor Input Monitoring.
+
+Run `node bin/orr.js autostart enable --apps-only` to open Terminal and automatically log foreground app changes at each graphical login. This daily mode records app names, bundle IDs and timestamps, shows REC and skips the prompt. Full recording at login still requires `YES`.

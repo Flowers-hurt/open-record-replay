@@ -15,7 +15,7 @@
 
 ## 登录提示
 
-`packages/core-engine/src/autostart.mjs` 管理当前用户的 LaunchAgent 和终端脚本。登录后启动脚本等待交互确认，用户输入 `YES` 后调用按天录制命令。配置状态与进程状态分别查询，详见[安装说明](install.md)。
+`packages/core-engine/src/autostart.mjs` 管理当前用户的 LaunchAgent 和终端脚本。确认模式下启动脚本等待交互确认，用户输入 `YES` 后调用按天录制命令。配置状态与进程状态分别查询，详见[安装说明](install.md)。
 
 ## 校验与交付
 
@@ -28,3 +28,7 @@ CLI 在单次启动中复用同一个构建结果。原生进程复查权限、�
 独立命令 `screenshot take` 调用 Swift 的 ScreenCaptureKit 截图功能，CLI 检查 PNG 头后以排他方式保存。无需启动 Swift 录制器。
 
 持续录制使用 `record continuous`，与 `record start --daily` 相同。登录提示单独启用，每次登录需输入 `YES` 确认。用 `record stop` 停止当前录制。
+
+运行 `node bin/orr.js autostart enable --apps-only` 后，下次图形登录会打开终端并自动按天记录前台应用切换，无需输入 `YES`。只记录应用名、Bundle ID 和切换时间，菜单栏显示 REC。完整操作录制仍需在登录时确认。
+
+在 `capture_mode: "apps_only"` 下，录制器每 0.75 秒检查前台应用，首次观察和变化时写入 `app.changed`。短暂切换可能遗漏。此模式不监听键鼠、不读取 AX 树、不截图。应用使用记录仍可能敏感，且不满足完整工作流校验要求。

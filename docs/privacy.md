@@ -6,7 +6,7 @@
 
 原生录制器需要辅助功能和输入监控权限。菜单栏 REC 表示录制器正在运行。准备输入密码、验证码或处理私人资料时，先运行 `node bin/orr.js record stop`，再用 `node bin/orr.js record status` 核对当前目录的录制状态。自定义目录需同时指定 `--out`。
 
-登录提示默认关闭。启用后，每次登录需在终端输入 `YES` 才开始按天录制。关闭登录提示不会停止当前进程，也不会删除历史记录。
+登录提示默认关闭。启用确认模式后，每次登录需在终端输入 `YES` 才开始按天录制。关闭登录提示不会停止当前进程，也不会删除历史记录。
 
 ## 文件内容与保存期限
 
@@ -30,6 +30,12 @@ printf '%s' '验证码 123456' | node bin/orr.js redaction preview
 
 手动截图会保存指定显示器的整个画面，包括通知和其他窗口。图片保存在输出目录的 `screenshots/` 下，不会自动清理或脱敏。请在分享前单独检查。
 
-录制和截图由 CLI 调用 Swift 可执行文件完成。仅截图时检查 `screenCaptureTrusted`，需要时用 `permissions request --screen` 单独申请。事件录制只检查 `recorderReady`。
+录制和截图由 CLI 调用 Swift 可执行文件完成。仅截图时检查 `screenCaptureTrusted`，需要时用 `permissions request --screen` 单独申请。完整操作录制检查 `recorderReady`，仅记录应用切换时无需辅助功能或输入监控权限。
 
 持续录制使用 `record continuous`，与 `record start --daily` 相同。登录提示单独启用，每次登录需输入 `YES` 确认。用 `record stop` 停止当前录制。
+
+运行 `node bin/orr.js autostart enable --apps-only` 后，下次图形登录会打开终端并自动按天记录前台应用切换，无需输入 `YES`。只记录应用名、Bundle ID 和切换时间，菜单栏显示 REC。完整操作录制仍需在登录时确认。
+
+在 `capture_mode: "apps_only"` 下，录制器每 0.75 秒检查前台应用，首次观察和变化时写入 `app.changed`。短暂切换可能遗漏。此模式不监听键鼠、不读取 AX 树、不截图。应用使用记录仍可能敏感，且不满足完整工作流校验要求。
+
+全局命令 `orr` 执行成功后会连接已配置的 Git 上游拉取更新，不推送本地文件。可设置 `ORR_NO_UPDATE=1` 关闭自动检查。

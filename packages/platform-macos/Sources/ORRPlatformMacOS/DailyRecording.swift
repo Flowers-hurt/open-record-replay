@@ -62,6 +62,7 @@ extension NativeRecorder {
         manifestPath = manifest.path
         day = today
         nextId = 1
+        previousAppPID = nil
         previousWindowKey = ""
         previousWindowSemanticKey = ""
         previousWindowIdentity = ""
@@ -72,6 +73,6 @@ extension NativeRecorder {
         lastClickAt = nil
         writeRow(["kind": "session.started", "timestamp": timestamp])
         writeRow(["kind": "recorder.started", "timestamp": timestamp,
-                  "recorder": ["kind": "native-macos-recorder", "series_id": series]])
+                  "recorder": ["kind": "native-macos-recorder", "series_id": series, "captures": captures] as [String: Any]])
     }
 }
