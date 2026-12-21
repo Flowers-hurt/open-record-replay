@@ -6,7 +6,7 @@ Open Record/Replay captures local desktop activity. Treat recordings as sensitiv
 
 ## Sensitive Data
 
-Run `node bin/orr.js autostart enable --apps-only` to open Terminal and automatically log foreground app changes at each graphical login. This daily mode records app names, bundle IDs and timestamps, shows REC and skips the prompt. Full recording at login still requires `YES`.
+Run `node bin/orr.js autostart enable --apps-only` to open Terminal and automatically log foreground app changes at each graphical login. This mode logs app names, bundle IDs and timestamps without a prompt. Check its status with `node bin/orr.js record status`. Full recording at login still requires `YES`.
 
 `events.jsonl` can contain:
 

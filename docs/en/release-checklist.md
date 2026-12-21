@@ -75,8 +75,8 @@ It should not be described as:
 
 Use `node bin/orr.js record continuous` (alias for `record start --daily`) for local-date folders under
 `runs/sessions/YYYY-MM-DD/HH-mm-ss_<UUID>/`. Each segment has its own UUID. The prefix is the local start time and is excluded from the ID. Legacy UUID-only folders remain readable. List segments
-with `node bin/orr.js session list --date 2026-12-21`. The read-only REC indicator
-stays in the menu bar. Use `node bin/orr.js record status` and `node bin/orr.js record stop`
+with `node bin/orr.js session list --date 2026-12-21`. There is no menu bar indicator.
+Use `node bin/orr.js record status` and `node bin/orr.js record stop`
 from the repository root. Use the same `--out` directory for all recording commands.
 
 `node bin/orr.js autostart enable` installs a per-user login prompt. Type `YES` in
@@ -86,4 +86,4 @@ Raw recordings and evidence packages are retained locally until manually removed
 
 After native edits, run `npm run build:native`, `npm run test:native` and `node bin/orr.js --help`.
 
-- [ ] Test `autostart enable --apps-only` in a test account. Verify REC, app changes only, daily rotation, stop, mode switching and removal.
+- [ ] Test `autostart enable --apps-only` in a test account. Verify that `record status` reports `recording: true` after starting and `recording: false` after stopping. Check app changes only, daily rotation, stop, mode switching and removal.

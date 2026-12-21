@@ -4,7 +4,7 @@
 
 ## 录制期间
 
-原生录制器需要辅助功能和输入监控权限。菜单栏 REC 表示录制器正在运行。准备输入密码、验证码或处理私人资料时，先运行 `node bin/orr.js record stop`，再用 `node bin/orr.js record status` 核对当前目录的录制状态。自定义目录需同时指定 `--out`。
+完整录制需要辅助功能和输入监控权限。**录制时菜单栏没有状态图标，关闭终端后录制仍会继续。** 输入密码、验证码或处理私人资料前，先运行 `node bin/orr.js record stop`，再运行 `node bin/orr.js record status`，确认返回 `"recording": false`。每次查询只检查一个输出目录。如使用了自定义目录，两条命令都要加上启动时使用的 `--out`。
 
 登录提示默认关闭。启用确认模式后，每次登录需在终端输入 `YES` 才开始按天录制。关闭登录提示不会停止当前进程，也不会删除历史记录。
 
@@ -34,7 +34,7 @@ printf '%s' '验证码 123456' | node bin/orr.js redaction preview
 
 持续录制使用 `record continuous`，与 `record start --daily` 相同。登录提示单独启用，每次登录需输入 `YES` 确认。用 `record stop` 停止当前录制。
 
-运行 `node bin/orr.js autostart enable --apps-only` 后，下次图形登录会打开终端并自动按天记录前台应用切换，无需输入 `YES`。只记录应用名、Bundle ID 和切换时间，菜单栏显示 REC。完整操作录制仍需在登录时确认。
+运行 `node bin/orr.js autostart enable --apps-only` 后，下次图形登录会打开终端并自动按天记录前台应用切换，无需输入 `YES`。只记录应用名、Bundle ID 和切换时间。用 `node bin/orr.js record status` 检查录制状态。完整操作录制仍需在登录时确认。
 
 在 `capture_mode: "apps_only"` 下，录制器每 0.75 秒检查前台应用，首次观察和变化时写入 `app.changed`。短暂切换可能遗漏。此模式不监听键鼠、不读取 AX 树、不截图。应用使用记录仍可能敏感，且不满足完整工作流校验要求。
 

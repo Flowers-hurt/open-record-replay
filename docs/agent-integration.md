@@ -18,7 +18,7 @@ node bin/orr.js record status
 node bin/orr.js record start --name my-workflow --out runs
 ```
 
-若 `permissions.recorderReady` 为 `false`，先按[安装说明](install.md)处理权限。启动后保留返回的会话 ID，告知用户菜单栏会显示 REC，结束当前回合并等待用户演示完成。
+若 `permissions.recorderReady` 为 `false`，先按[安装说明](install.md)处理权限。保存启动命令返回的会话 ID。用 `node bin/orr.js record status --out runs` 确认该 ID 正在录制后，明确告知用户录制已开始、菜单栏没有提示。结束当前回合并等待用户演示完成。
 
 用户确认完成后执行下面的命令。多个会话并存时，将 `latest` 替换为本次会话 ID。
 
@@ -47,4 +47,4 @@ node bin/orr.js skill prepare latest --runs runs --out skill-inputs
 
 持续录制使用 `record continuous`，与 `record start --daily` 相同。登录提示单独启用，每次登录需输入 `YES` 确认。用 `record stop` 停止当前录制。
 
-运行 `node bin/orr.js autostart enable --apps-only` 后，下次图形登录会打开终端并自动按天记录前台应用切换，无需输入 `YES`。只记录应用名、Bundle ID 和切换时间，菜单栏显示 REC。完整操作录制仍需在登录时确认。
+运行 `node bin/orr.js autostart enable --apps-only` 后，下次图形登录会打开终端并自动按天记录前台应用切换，无需输入 `YES`。只记录应用名、Bundle ID 和切换时间。用 `node bin/orr.js record status` 检查录制状态。完整操作录制仍需在登录时确认。

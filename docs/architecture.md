@@ -6,7 +6,7 @@
 
 1. `bin/orr.js` 调用 `packages/cli/src/index.mjs`，解析命令并输出 JSON。
 2. `packages/core-engine/src/store.mjs` 检查权限、创建会话，并通过 `nativeRecorder.mjs` 直接启动 Swift 可执行文件。查询或停止录制时会核对进程号和启动参数，避免误操作复用同一进程号的其他程序。
-3. `packages/platform-macos` 使用辅助功能 API 和 CGEventTap 采集前台窗口、键鼠、拖拽和选择变化。菜单栏 REC 仅显示状态。停止命令发送 SIGTERM，录制器写完缓冲输入、结束事件和清单后退出。
+3. `packages/platform-macos` 使用辅助功能 API 和 CGEventTap 采集前台窗口、键鼠、拖拽和选择变化。命令行通过 `record status` 查询录制进程。停止命令发送 SIGTERM，录制器写完缓冲输入、结束事件和清单后退出。
 4. `packages/schema` 描述事件和内部会话结构。公开的五字段元数据与内部状态分开保存，详见[录制数据契约](recording-data-contract.md)。
 
 ## 按天切换
@@ -29,6 +29,6 @@ CLI 在单次启动中复用同一个构建结果。原生进程复查权限、�
 
 持续录制使用 `record continuous`，与 `record start --daily` 相同。登录提示单独启用，每次登录需输入 `YES` 确认。用 `record stop` 停止当前录制。
 
-运行 `node bin/orr.js autostart enable --apps-only` 后，下次图形登录会打开终端并自动按天记录前台应用切换，无需输入 `YES`。只记录应用名、Bundle ID 和切换时间，菜单栏显示 REC。完整操作录制仍需在登录时确认。
+运行 `node bin/orr.js autostart enable --apps-only` 后，下次图形登录会打开终端并自动按天记录前台应用切换，无需输入 `YES`。只记录应用名、Bundle ID 和切换时间。用 `node bin/orr.js record status` 检查录制状态。完整操作录制仍需在登录时确认。
 
 在 `capture_mode: "apps_only"` 下，录制器每 0.75 秒检查前台应用，首次观察和变化时写入 `app.changed`。短暂切换可能遗漏。此模式不监听键鼠、不读取 AX 树、不截图。应用使用记录仍可能敏感，且不满足完整工作流校验要求。

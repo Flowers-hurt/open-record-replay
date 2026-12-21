@@ -16,7 +16,7 @@ description: 当用户希望演示 macOS 桌面操作、录制工作流或根据
 1. 执行 `node bin/orr.js permissions check`。若 `permissions.recorderReady` 为 `false`，执行 `node bin/orr.js permissions request`，说明缺失的权限，等待用户开启后复查。
 2. 用 `node bin/orr.js record status --out runs` 检查已有录制。避免重复启动或停止其他任务的录制。
 3. 执行 `node bin/orr.js record start --name my-workflow --out runs`，保存返回的 `session_id`。用户需要按天归档时加 `--daily`。登录提示是独立选项，见[安装说明](../../docs/install.md)。
-4. 告知用户菜单栏会显示 REC，请其演示并在完成后告知。结束当前回合，不循环轮询。
+4. 用 `node bin/orr.js record status --out runs` 确认该会话正在录制。告诉用户录制已开始、菜单栏没有提示，请其演示并在完成后告知。结束当前回合，不循环轮询。
 5. 用户确认完成后执行 `node bin/orr.js record stop latest --out runs`。有多个会话时用已保存的 ID 替换 `latest`。用户取消时确认录制已停止，必要时查看会话状态，结束流程并说明不会创建技能。
 6. 执行 `node bin/orr.js session validate-recording latest --out runs`，检查校验结果和失败原因。普通会话位于 `runs/sessions/<ID>/`。按天会话多一层日期目录，跨天时用 `session list --date YYYY-MM-DD` 找到相关 ID，逐段检查和打包。
 7. 执行 `node bin/orr.js skill prepare latest --runs runs --out skill-inputs`。核对返回的包路径和其中的 `README.md`、`session.json`、`events.jsonl`。
@@ -37,4 +37,4 @@ description: 当用户希望演示 macOS 桌面操作、录制工作流或根据
 
 持续录制使用 `record continuous`，与 `record start --daily` 相同。登录提示单独启用，每次登录需输入 `YES` 确认。用 `record stop` 停止当前录制。
 
-运行 `node bin/orr.js autostart enable --apps-only` 后，下次图形登录会打开终端并自动按天记录前台应用切换，无需输入 `YES`。只记录应用名、Bundle ID 和切换时间，菜单栏显示 REC。完整操作录制仍需在登录时确认。
+运行 `node bin/orr.js autostart enable --apps-only` 后，下次图形登录会打开终端并自动按天记录前台应用切换，无需输入 `YES`。只记录应用名、Bundle ID 和切换时间。用 `node bin/orr.js record status` 检查录制状态。完整操作录制仍需在登录时确认。

@@ -171,7 +171,7 @@ skill-inputs/<session-id>/
 
 Use `node bin/orr.js record continuous` for ongoing recording with local-day rotation. This is equivalent to `record start --daily`. Closing the launching terminal leaves the recorder running. Use `node bin/orr.js record stop` to stop it. Plain `record start` keeps its original layout.
 
-Run `node bin/orr.js autostart enable --apps-only` to open Terminal and automatically log foreground app changes at each graphical login. This daily mode records app names, bundle IDs and timestamps, shows REC and skips the prompt. Full recording at login still requires `YES`.
+Run `node bin/orr.js autostart enable --apps-only` to open Terminal and automatically log foreground app changes at each graphical login. This mode logs app names, bundle IDs and timestamps without a prompt. Check its status with `node bin/orr.js record status`. Full recording at login still requires `YES`.
 
 Run `npm run build:native` after upgrading. Check `autostart status` for `enabled: true` and `mode: "apps_only"`. Use `record continuous --apps-only` to start now. Run `autostart enable` without the flag to restore confirmation. Stop the active session separately with `record stop`.
 
@@ -179,8 +179,8 @@ Run `node bin/orr.js autostart enable` separately for a Terminal prompt at login
 
 Use `node bin/orr.js record continuous` (alias for `record start --daily`) for local-date folders under
 `runs/sessions/YYYY-MM-DD/HH-mm-ss_<UUID>/`. Each segment has its own UUID. The prefix is the local start time and is excluded from the ID. Legacy UUID-only folders remain readable. List segments
-with `node bin/orr.js session list --date 2026-12-21`. The read-only REC indicator
-stays in the menu bar. Use `node bin/orr.js record status` and `node bin/orr.js record stop`
+with `node bin/orr.js session list --date 2026-12-21`. There is no menu bar indicator.
+Use `node bin/orr.js record status` and `node bin/orr.js record stop`
 from the repository root. Use the same `--out` directory for all recording commands.
 
 `node bin/orr.js autostart enable` installs a per-user login prompt. Type `YES` in

@@ -61,10 +61,11 @@ Look for `"recorderReady": true`. Recording actions does not require Screen Reco
 
 **Full recording saves typed text, selections and window details.** Use test data and stop recording before entering passwords or handling private information.
 
-**Start recording.** When the red REC indicator appears in the menu bar, switch to your app and demonstrate the task once.
+**Start and check the recording.** There is no menu bar indicator. Wait for the second command to report `"recording": true` before switching to your app and demonstrating the task.
 
 ```bash
-orr record start --name demo
+orr record start --name demo &&
+orr record status
 ```
 
 **After the demonstration**, return to Terminal and stop recording. Look for `"recording": false`.
@@ -86,7 +87,7 @@ Find `handoff.evidence_package_dir` in the output. It points to `skill-inputs/<s
 
 ## Continuous monitoring and login startup
 
-**To see what you clicked or typed, choose full recording.** Use `--apps-only` to track which apps you used and when. Both modes show REC in the menu bar and save daily sessions.
+**To see what you clicked or typed, choose full recording.** Use `--apps-only` to track which apps you used and when. Both modes save daily sessions without a menu bar indicator. Recording continues after you close Terminal.
 
 | What gets recorded | App tracking | Full recording |
 | --- | --- | --- |
@@ -105,7 +106,7 @@ Find `handoff.evidence_package_dir` in the output. It points to `skill-inputs/<s
 
 Brief switches may be missed. Window titles, controls, selections and AX details depend on what each app exposes. Neither mode captures screenshots or video automatically.
 
-If REC is already visible, run `orr record stop` before starting the other mode. Changing login settings leaves the current session unchanged. Actions omitted from earlier sessions cannot be recovered later.
+Run `orr record status` before switching modes. If `recording` is `true`, stop the current recording with `orr record stop` first. Changing login settings leaves the current session unchanged. Actions omitted from earlier sessions cannot be recovered later.
 
 ### Automatically track app changes at login
 

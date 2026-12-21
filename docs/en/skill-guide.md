@@ -51,7 +51,7 @@ Tell the user which macOS permissions are missing and wait for them to enable th
 node bin/orr.js record start --name my-workflow --out runs
 ```
 
-4. After recording starts, do not poll or wait in a loop. End your turn and ask the user to perform the workflow and tell you when they are done.
+4. Run `node bin/orr.js record status --out runs` once to verify the session ID is active. Tell the user recording has started and there is no menu bar indicator. Do not poll or wait in a loop. End your turn and ask the user to perform the workflow and tell you when they are done.
 
 5. When the user says they are done, stop the recording:
 
@@ -135,8 +135,8 @@ Use placeholders or generic descriptions when the skill needs to mention a sensi
 
 Use `node bin/orr.js record continuous` (alias for `record start --daily`) for local-date folders under
 `runs/sessions/YYYY-MM-DD/HH-mm-ss_<UUID>/`. Each segment has its own UUID. The prefix is the local start time and is excluded from the ID. Legacy UUID-only folders remain readable. List segments
-with `node bin/orr.js session list --date 2026-12-21`. The read-only REC indicator
-stays in the menu bar. Use `node bin/orr.js record status` and `node bin/orr.js record stop`
+with `node bin/orr.js session list --date 2026-12-21`. There is no menu bar indicator.
+Use `node bin/orr.js record status` and `node bin/orr.js record stop`
 from the repository root. Use the same `--out` directory for all recording commands.
 
 `node bin/orr.js autostart enable` installs a per-user login prompt. Type `YES` in
@@ -148,4 +148,4 @@ Wait for startup confirmation. Package only completed sessions and resolve the r
 
 The CLI invokes a Swift executable for recording and screenshots. For screenshots check `screenCaptureTrusted` and request access separately with `permissions request --screen`. Full recording checks `recorderReady`. App-only tracking requires neither Accessibility nor Input Monitoring.
 
-Run `node bin/orr.js autostart enable --apps-only` to open Terminal and automatically log foreground app changes at each graphical login. This daily mode records app names, bundle IDs and timestamps, shows REC and skips the prompt. Full recording at login still requires `YES`.
+Run `node bin/orr.js autostart enable --apps-only` to open Terminal and automatically log foreground app changes at each graphical login. This mode logs app names, bundle IDs and timestamps without a prompt. Check its status with `node bin/orr.js record status`. Full recording at login still requires `YES`.

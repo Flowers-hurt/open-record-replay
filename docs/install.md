@@ -81,7 +81,7 @@ node bin/orr.js screenshot take
 
 `node bin/orr.js record continuous` 启动持续录制，等同于 `record start --daily`。关闭启动命令的终端后录制继续，跨天自动分段。用 `node bin/orr.js record stop` 停止。普通 `record start` 仍使用原来的单会话目录。
 
-运行 `node bin/orr.js autostart enable --apps-only` 后，下次图形登录会打开终端并自动按天记录前台应用切换，无需输入 `YES`。只记录应用名、Bundle ID 和切换时间，菜单栏显示 REC。完整操作录制仍需在登录时确认。
+运行 `node bin/orr.js autostart enable --apps-only` 后，下次图形登录会打开终端并自动按天记录前台应用切换，无需输入 `YES`。只记录应用名、Bundle ID 和切换时间。用 `node bin/orr.js record status` 检查录制状态。完整操作录制仍需在登录时确认。
 
 升级后先运行 `npm run build:native`。用 `autostart status` 核对 `enabled: true` 和 `mode: "apps_only"`。立即启动可用 `record continuous --apps-only`。重新执行不带该选项的 `autostart enable` 可恢复确认模式。请用 `record stop` 单独停止当前会话。
 
@@ -92,7 +92,7 @@ node bin/orr.js screenshot take
 | 演示一次操作 | `node bin/orr.js record start --name demo` | `runs/sessions/<ID>/` |
 | 持续记录，按本地日期归档 | `node bin/orr.js record continuous --name activity` | `runs/sessions/YYYY-MM-DD/HH-mm-ss_<UUID>/` |
 
-启动后记下返回的 `session_id`。菜单栏显示只读的 REC 标识，全部控制通过命令行完成。同一输出目录已有录制器运行时，再次启动会报错。
+启动后记下返回的 `session_id`。菜单栏没有录制图标。运行 `node bin/orr.js record status`，确认 `recording` 为 `true`，并核对 `sessions` 中的 `id`。同一输出目录已有录制器运行时，再次启动会报错。
 
 ```bash
 # 查看正在运行的录制进程

@@ -24,7 +24,7 @@ node bin/orr.js session validate-recording latest --out .tmp-release
 node bin/orr.js skill prepare latest --runs .tmp-release --out .tmp-release/packages
 ```
 
-- [ ] 核对菜单栏 REC 的出现与消失、日期目录、本地时间前缀、旧版 UUID 目录兼容性、会话边界、校验结果和证据包内容。
+- [ ] 核对 `record status` 在启动后返回 `recording: true`、停止后返回 `recording: false`。检查日期目录、本地时间前缀、旧版 UUID 目录兼容性、会话边界、校验结果和证据包内容。
 - [ ] 验证旧目录仍可读取。检查跨天分段、休眠唤醒及同日多次录制。
 - [ ] 在独立测试账户中验证登录提示的启用、跳过、确认和关闭。结束测试后停止录制并恢复原配置。
 
@@ -34,4 +34,4 @@ node bin/orr.js skill prepare latest --runs .tmp-release --out .tmp-release/pack
 
 原生代码变更后运行 `npm run build:native`、`npm run test:native` 和 `node bin/orr.js --help`。
 
-- [ ] 在测试账户中验证 `autostart enable --apps-only` 免确认启动、REC 提示、仅记录应用切换、跨天、停止、切换模式和移除配置。
+- [ ] 在测试账户中验证 `autostart enable --apps-only` 免确认启动、录制状态查询、仅记录应用切换、跨天、停止、切换模式和移除配置。

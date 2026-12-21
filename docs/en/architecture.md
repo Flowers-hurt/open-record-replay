@@ -45,8 +45,8 @@ The engine must not depend on Codex, Claude Code, or any single agent host.
 
 Use `node bin/orr.js record continuous` (alias for `record start --daily`) for local-date folders under
 `runs/sessions/YYYY-MM-DD/HH-mm-ss_<UUID>/`. Each segment has its own UUID. The prefix is the local start time and is excluded from the ID. Legacy UUID-only folders remain readable. List segments
-with `node bin/orr.js session list --date 2026-12-21`. The read-only REC indicator
-stays in the menu bar. Use `node bin/orr.js record status` and `node bin/orr.js record stop`
+with `node bin/orr.js session list --date 2026-12-21`. There is no menu bar indicator.
+Use `node bin/orr.js record status` and `node bin/orr.js record stop`
 from the repository root. Use the same `--out` directory for all recording commands.
 
 `node bin/orr.js autostart enable` installs a per-user login prompt. Type `YES` in
@@ -60,6 +60,6 @@ A single build serves both preflight and launch. The native recorder verifies pe
 
 The standalone `screenshot take` command invokes the native Swift executable to use ScreenCaptureKit, checks the PNG header and creates the destination exclusively without starting the Swift recorder.
 
-Run `node bin/orr.js autostart enable --apps-only` to open Terminal and automatically log foreground app changes at each graphical login. This daily mode records app names, bundle IDs and timestamps, shows REC and skips the prompt. Full recording at login still requires `YES`.
+Run `node bin/orr.js autostart enable --apps-only` to open Terminal and automatically log foreground app changes at each graphical login. This mode logs app names, bundle IDs and timestamps without a prompt. Check its status with `node bin/orr.js record status`. Full recording at login still requires `YES`.
 
 With `capture_mode: "apps_only"`, the recorder samples the foreground app every 0.75 seconds and emits `app.changed` on first observation and changes. Brief switches may be missed. No input tap, AX tree or screenshots are used. App history can be sensitive. Full workflow validation expects additional events.

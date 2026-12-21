@@ -6,7 +6,7 @@
 
 ## 保护录制数据
 
-运行 `node bin/orr.js autostart enable --apps-only` 后，下次图形登录会打开终端并自动按天记录前台应用切换，无需输入 `YES`。只记录应用名、Bundle ID 和切换时间，菜单栏显示 REC。完整操作录制仍需在登录时确认。
+运行 `node bin/orr.js autostart enable --apps-only` 后，下次图形登录会打开终端并自动按天记录前台应用切换，无需输入 `YES`。只记录应用名、Bundle ID 和切换时间。用 `node bin/orr.js record status` 检查录制状态。完整操作录制仍需在登录时确认。
 
 将原始事件和证据包都视为敏感资料。窗口标题、网址、键盘输入、选中文本、文件路径和辅助功能树可能暴露账户、项目或客户信息。按天归档不会自动脱敏或清理。分享前请按[隐私说明](docs/privacy.md)审查所有副本。
 
