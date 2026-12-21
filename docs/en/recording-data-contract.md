@@ -4,7 +4,7 @@
 
 The public compatibility target is the observed Codex Record & Replay artifact shape:
 
-- A session directory named by UUID.
+- A session directory named by UUID, prefixed with the local start time for daily recordings.
 - `session.json` with `id`, `startedAt`, `endedAt`, `endReason`, and `eventsPath`.
 - `events.jsonl` as the primary evidence stream.
 
@@ -62,7 +62,7 @@ A candidate recording should be considered weak if it lacks the source event kin
 ## Daily recording and login
 
 Use `node bin/orr.js record continuous` (alias for `record start --daily`) for local-date folders under
-`runs/sessions/YYYY-MM-DD/<session-id>/`. Each day has a separate ID. List segments
+`runs/sessions/YYYY-MM-DD/HH-mm-ss_<UUID>/`. Each segment has its own UUID. The prefix is the local start time and is excluded from the ID. Legacy UUID-only folders remain readable. List segments
 with `node bin/orr.js session list --date 2026-12-21`. The read-only REC indicator
 stays in the menu bar. Use `node bin/orr.js record status` and `node bin/orr.js record stop`
 from the repository root. Use the same `--out` directory for all recording commands.
@@ -81,7 +81,7 @@ target metadata, selection metadata, keyboard activity and at least 1,000 AX cha
 
 ## Moving and packaging
 
-Keep completed sessions in their UUID directories. The reader resolves local event and manifest files after relocation. Listing skips malformed metadata with a warning. Invalid event rows report file and line number. Packaging requires a completed session and a separate destination. The five public fields include a package-relative `eventsPath` of `events.jsonl`. Raw event data is unchanged.
+Keep the original folder names and layout when moving completed sessions. The reader resolves local event and manifest files after relocation. Listing skips malformed metadata with a warning. Invalid event rows report file and line number. Package only completed sessions. Choose a destination outside the session tree to avoid duplicate IDs in a date folder. The five public fields include a package-relative `eventsPath` of `events.jsonl`. Raw event data is unchanged.
 
 Screenshots use local paths of the form `runs/screenshots/YYYY-MM-DD/screenshot_YYYY-MM-DD_HH-mm-ss.png` with a numeric suffix on collision. The response includes UTC `captured_at` and local `day`. Session IDs and quality metrics are unaffected.
 

@@ -84,7 +84,7 @@ export async function createSession({
   const id = randomUUID().toUpperCase();
   const start = new Date();
   const day = daily ? localDay(start) : null;
-  const dir = day ? path.join(runRoot, "sessions", day, id) : sessionDir(runRoot, id);
+  const dir = day ? path.join(runRoot, "sessions", day, localTime(start) + "_" + id) : sessionDir(runRoot, id);
   const eventsPath = path.join(dir, "events.jsonl");
   const recordingManifestPath = path.join(dir, "recording_manifest.json");
   const startedAt = start.toISOString();
@@ -296,6 +296,20 @@ export function localDay(date) {
     .map(part => String(part).padStart(2, "0")).join("-");
 }
 
+export function localTime(date) {
+  return [date.getHours(), date.getMinutes(), date.getSeconds()]
+    .map(part => String(part).padStart(2, "0")).join("-");
+}
+
+// Only daily folders have a time prefix. Keep legacy names and IDs intact.
+const timedSession = /^(?:[01]\d|2[0-3])-[0-5]\d-[0-5]\d_([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})$/i;
+
+function sessionIdFromDir(dir) {
+  const name = path.basename(dir);
+  if (!dayPattern.test(path.basename(path.dirname(dir)))) return name;
+  return timedSession.exec(name)?.[1] ?? name;
+}
+
 async function sessionDirectories(root, day) {
   if (day !== undefined) {
     const date = new Date(day + "T00:00:00Z");
@@ -349,7 +363,7 @@ export async function getSession(sessionId = "latest", out = "runs") {
   }
   let dir = path.join(root, sessionId);
   if (!existsSync(dir)) {
-    dir = (await sessionDirectories(root)).find(candidate => path.basename(candidate) === sessionId);
+    dir = (await sessionDirectories(root)).find(candidate => sessionIdFromDir(candidate) === sessionId);
     if (!dir) throw new Error(`Session not found: ${sessionId}`);
   }
   const file = existsSync(sessionStatePath(dir)) ? sessionStatePath(dir) : sessionMetadataPath(dir);
@@ -358,7 +372,7 @@ export async function getSession(sessionId = "latest", out = "runs") {
 }
 
 function normalizeSession(session, dir) {
-  if (session?.id !== path.basename(dir) || (session.artifacts && typeof session.artifacts !== "object")) {
+  if (session?.id !== sessionIdFromDir(dir) || (session.artifacts && typeof session.artifacts !== "object")) {
     throw Object.assign(new Error("Invalid session metadata in " + dir), { code: "INVALID_SESSION" });
   }
   // A copied archive can still contain absolute paths from its original machine.

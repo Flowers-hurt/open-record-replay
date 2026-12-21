@@ -2,34 +2,39 @@ import Foundation
 
 extension NativeRecorder {
     static func localDay(_ date: Date) -> String {
+        localStart(date).day
+    }
+
+    private static func localStart(_ date: Date) -> (day: String, time: String) {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .autoupdatingCurrent
-        let parts = calendar.dateComponents([.year, .month, .day], from: date)
-        return String(format: "%04d-%02d-%02d", parts.year!, parts.month!, parts.day!)
+        let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute, .second], from: date)
+        return (String(format: "%04d-%02d-%02d", parts.year!, parts.month!, parts.day!),
+                String(format: "%02d-%02d-%02d", parts.hour!, parts.minute!, parts.second!))
     }
 
     // Runs on the same main loop as the tap and observations. After sleep
     // open only the current day, without manufacturing sessions for skipped days.
     func rotateIfNeeded(at date: Date = Date()) {
         guard let day, !stopped else { return }
-        let today = Self.localDay(date)
-        guard today != day else { return }
+        let start = Self.localStart(date)
+        guard start.day != day else { return }
         do {
-            try rotate(to: today, at: timestampParser.string(from: date))
+            try rotate(to: start.day, time: start.time, at: timestampParser.string(from: date))
         } catch {
             // Never silently mix days if a new directory cannot be created.
             finish(endReason: "daily_archive_failed", status: "failed", stopSource: "storage")
         }
     }
 
-    private func rotate(to today: String, at timestamp: String) throws {
+    private func rotate(to today: String, time: String, at timestamp: String) throws {
         guard var state = readJSONObject(path: sessionPath), let series = state["series_id"] as? String else {
             throw CocoaError(.fileReadCorruptFile)
         }
         let root = URL(fileURLWithPath: sessionPath).deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent()
         let id = UUID().uuidString
-        let dir = root.appendingPathComponent(today).appendingPathComponent(id)
+        let dir = root.appendingPathComponent(today).appendingPathComponent(time + "_" + id)
         let events = dir.appendingPathComponent("events.jsonl")
         let manifest = dir.appendingPathComponent("recording_manifest.json")
         let session = dir.appendingPathComponent("orr_session.json")

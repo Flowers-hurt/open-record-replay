@@ -744,7 +744,10 @@ final class NativeRecorder {
 
         let existingMetadata = readJSONObject(path: metadataURL.path) ?? [:]
         let existingState = readJSONObject(path: sessionPath) ?? [:]
-        let id = (existingMetadata["id"] as? String) ?? (existingState["id"] as? String) ?? sessionDirectory.lastPathComponent
+        let directoryName = sessionDirectory.lastPathComponent
+        let suffix = String(directoryName.suffix(36))
+        let fallbackID = day != nil && UUID(uuidString: suffix) != nil ? suffix : directoryName
+        let id = (existingMetadata["id"] as? String) ?? (existingState["id"] as? String) ?? fallbackID
         let startedAt = (existingMetadata["startedAt"] as? String) ?? (existingState["startedAt"] as? String) ?? (existingState["started_at"] as? String) ?? endedAt
         let publicMetadata: [String: Any] = [
             "endedAt": endedAt,

@@ -11,7 +11,7 @@
 
 ## 按天切换
 
-使用 `--daily` 时，Swift 的 `DailyRecording.swift` 在主事件循环中检查本地日期。切换时先将缓冲输入写入旧会话，结束原因记为 `day_changed`。新会话沿用进程和 `series_id`，重新分配 UUID，事件编号从 1 开始，并重置窗口及选中项缓存。普通会话仍可通过同一套查询命令读取。
+使用 `--daily` 时，Swift 的 `DailyRecording.swift` 在主事件循环中检查本地日期。切换时先将缓冲输入写入旧会话，结束原因记为 `day_changed`。新会话沿用进程和 `series_id`，重新分配 UUID，事件编号从 1 开始，并重置窗口及选中项缓存。首段由 Node.js 创建，跨天分段由 Swift 创建，均使用本地开始时间命名为 `HH-mm-ss_<UUID>`。查询时使用 UUID，兼容旧目录。
 
 ## 登录提示
 

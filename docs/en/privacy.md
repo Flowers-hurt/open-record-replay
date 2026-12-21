@@ -63,7 +63,7 @@ The core recorder does not require Screen Recording. Manual screenshots may requ
 ## Daily recording and login
 
 Use `node bin/orr.js record continuous` (alias for `record start --daily`) for local-date folders under
-`runs/sessions/YYYY-MM-DD/<session-id>/`. Each day has a separate ID. List segments
+`runs/sessions/YYYY-MM-DD/HH-mm-ss_<UUID>/`. Each segment has its own UUID. The prefix is the local start time and is excluded from the ID. Legacy UUID-only folders remain readable. List segments
 with `node bin/orr.js session list --date 2026-12-21`. The read-only REC indicator
 stays in the menu bar. Use `node bin/orr.js record status` and `node bin/orr.js record stop`
 from the repository root. Use the same `--out` directory for all recording commands.

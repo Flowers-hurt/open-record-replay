@@ -59,7 +59,12 @@ export async function prepareSkillEvidencePackage({ sessionId = "latest", runs =
   }
 
   const packageDir = path.resolve(process.cwd(), out, session.id);
-  if (packageDir === path.dirname(eventsPath)) throw new Error("Package output overlaps the recording.");
+  // A UUID-only package next to a timed recording would appear as a second
+  // session with the same ID when the date folder is scanned.
+  const recordingDir = path.dirname(eventsPath);
+  if (path.dirname(packageDir) === path.dirname(recordingDir) || packageDir.startsWith(recordingDir + path.sep)) {
+    throw new Error("Package output overlaps the recording.");
+  }
   await ensureDir(packageDir);
 
   const sourceSessionPath = path.join(path.dirname(eventsPath), "session.json");

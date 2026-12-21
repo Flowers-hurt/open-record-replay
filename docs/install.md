@@ -81,7 +81,7 @@ node bin/orr.js screenshot take
 | 用途 | 启动命令 | 会话目录 |
 | --- | --- | --- |
 | 演示一次操作 | `node bin/orr.js record start --name demo` | `runs/sessions/<ID>/` |
-| 持续记录，按本地日期归档 | `node bin/orr.js record continuous --name activity` | `runs/sessions/YYYY-MM-DD/<ID>/` |
+| 持续记录，按本地日期归档 | `node bin/orr.js record continuous --name activity` | `runs/sessions/YYYY-MM-DD/HH-mm-ss_<UUID>/` |
 
 启动后记下返回的 `session_id`。菜单栏显示只读的 REC 标识，全部控制通过命令行完成。同一输出目录已有录制器运行时，再次启动会报错。
 
@@ -97,7 +97,7 @@ node bin/orr.js session list --date 2026-12-21
 node bin/orr.js record stop
 ```
 
-同一天多次启动会生成多个 ID。跨午夜时自动结束前一段并新建当天会话，休眠期间跳过的日期不会补建空目录。可用启动时的 ID 停止整个连续录制。查看、验证和打包则按单段 ID 操作，详见[录制数据契约](recording-data-contract.md)。
+同一天多次启动会生成多个 ID。按天录制的目录名以本地开始时间开头，命令参数只填 UUID。旧目录无需改名。跨午夜时自动结束前一段并新建当天会话，休眠期间跳过的日期不会补建空目录。可用启动时的 ID 停止整个连续录制。查看、验证和打包则按单段 ID 操作，详见[录制数据契约](recording-data-contract.md)。
 
 ## 登录时启动录制
 

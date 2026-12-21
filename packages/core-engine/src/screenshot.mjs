@@ -1,7 +1,7 @@
 import { nativeRequest } from "./nativeRecorder.mjs";
 import { chmod, copyFile, constants, mkdtemp, open, rm } from "node:fs/promises";
 import path from "node:path";
-import { ensureDir, localDay, resolveRunRoot } from "./store.mjs";
+import { ensureDir, localDay, localTime, resolveRunRoot } from "./store.mjs";
 
 async function captureDisplay(file, display) {
   const result = await nativeRequest(["screenshot", "--display", String(display), "--output", file]);
@@ -19,8 +19,7 @@ export async function takeScreenshot({ out = "runs", display = "1" } = {},
   }
   const date = now();
   const day = localDay(date);
-  const time = [date.getHours(), date.getMinutes(), date.getSeconds()]
-    .map(n => String(n).padStart(2, "0")).join("-");
+  const time = localTime(date);
   const dir = path.join(resolveRunRoot(out), "screenshots", day);
   await ensureDir(dir);
   const temp = await mkdtemp(path.join(dir, ".capture-"));

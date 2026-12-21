@@ -142,7 +142,15 @@ orr record status
 orr session list --date "$(date +%F)"
 ```
 
-Sessions rotate at local midnight and live under `runs/sessions/YYYY-MM-DD/<session-id>/` in the project. Restarting on the same day creates another session. Check disk space periodically as files stay on disk until you remove them.
+Daily folders show each segment’s local start time on your Mac. For example, sessions started at 9:30 AM and 1:20 PM appear in this order when sorted by name in Finder:
+
+```text
+runs/sessions/2026-12-21/
+├── 09-30-15_A1B2C3D4-…/
+└── 13-20-08_E5F6A7B8-…/
+```
+
+The example shortens UUIDs. Use the full UUID without the time prefix in commands. `orr session list` shows the most recent start first. Older folders keep their original names. Files stay on disk until you remove them.
 
 ### Stop recording and disable login startup
 

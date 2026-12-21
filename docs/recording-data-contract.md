@@ -4,7 +4,7 @@
 
 ## 会话与文件
 
-普通录制使用 `runs/sessions/<UUID>/`。按天录制使用 `runs/sessions/YYYY-MM-DD/<UUID>/`，日期按 Mac 本地时间确定。文件中的时间戳使用 ISO 8601 格式，按日期查找时请注意时区。
+普通录制使用 `runs/sessions/<UUID>/`。按天录制使用 `runs/sessions/YYYY-MM-DD/HH-mm-ss_<UUID>/`，日期和 24 小时制的开始时间均取自该段开始时的 Mac 本地时间。时间前缀不属于会话 ID，同一秒开始的会话由 UUID 区分。旧版日期目录下仅以 UUID 命名的会话仍可读取。文件中的时间戳使用 ISO 8601 格式，按日期查找时请注意时区。
 
 | 文件 | 内容 |
 | --- | --- |
@@ -48,7 +48,7 @@ node bin/orr.js quality compare --events fixtures/source-of-truth/feishu-file-se
 
 ## 移动与打包
 
-移动已完成的会话时，保留 UUID 目录及其中的文件。读取时按当前目录定位事件和清单。损坏的元数据会在列举时跳过并提示，事件格式错误会报告文件名和行号。打包只接受已完成的会话，输出目录须与原会话分开。包内 `session.json` 仅保留公开字段，`eventsPath` 为相对于包目录的 `events.jsonl`，原始事件内容保持不变。
+移动已完成的会话时，保留原有目录层级、目录名及其中的文件。读取时按当前目录定位事件和清单。损坏的元数据会在列举时跳过并提示，事件格式错误会报告文件名和行号。打包只接受已完成的会话，请将输出目录放在录制目录树之外，避免在同一日期下生成重复 ID。包内 `session.json` 仅保留公开字段，`eventsPath` 为相对于包目录的 `events.jsonl`，原始事件内容保持不变。
 
 截图使用本地时间路径 `runs/screenshots/YYYY-MM-DD/screenshot_YYYY-MM-DD_HH-mm-ss.png`。重名时追加数字后缀。返回的 `captured_at` 使用 UTC，`day` 为本地日期。截图不影响会话编号和质量指标。
 

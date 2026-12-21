@@ -22,7 +22,7 @@ node bin/orr.js session validate-recording latest --out .tmp-release
 node bin/orr.js skill prepare latest --runs .tmp-release --out .tmp-release/packages
 ```
 
-- [ ] 核对菜单栏 REC 的出现与消失、日期目录、会话边界、校验结果和证据包内容。
+- [ ] 核对菜单栏 REC 的出现与消失、日期目录、本地时间前缀、旧版 UUID 目录兼容性、会话边界、校验结果和证据包内容。
 - [ ] 验证旧目录仍可读取。检查跨天分段、休眠唤醒及同日多次录制。
 - [ ] 在独立测试账户中验证登录提示的启用、跳过、确认和关闭。结束测试后停止录制并恢复原配置。
 
