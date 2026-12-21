@@ -52,7 +52,6 @@ final class NativeRecorder {
     var manifestPath: String?
     var day: String?
     let timestampParser = ISO8601DateFormatter()
-    private var statusItem: NSStatusItem?
     var nextId: Int
     var stopped = false
     var previousWindowKey = ""
@@ -85,17 +84,6 @@ final class NativeRecorder {
 
     func run() {
         NSApplication.shared.setActivationPolicy(.accessory)
-        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        statusItem = item
-        guard let button = item.button else {
-            finish(endReason: "indicator_unavailable", status: "failed", stopSource: "startup")
-            return
-        }
-        button.image = NSImage(systemSymbolName: "record.circle.fill", accessibilityDescription: "Open Record/Replay recording")
-        button.contentTintColor = .systemRed
-        button.title = " REC"
-        button.imagePosition = .imageLeading
-        button.toolTip = "Open Record/Replay · Recording · Stop with orr record stop"
 
         signal(SIGTERM, SIG_IGN)
         signal(SIGINT, SIG_IGN)
@@ -191,7 +179,6 @@ final class NativeRecorder {
         if let eventTap {
             CGEvent.tapEnable(tap: eventTap, enable: false)
         }
-        if let statusItem { NSStatusBar.system.removeStatusItem(statusItem) }
         append([
             "kind": "recorder.stopped",
             "timestamp": isoNow(),
