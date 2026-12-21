@@ -165,6 +165,7 @@ Explicit relative paths and node bin/orr.js defaults use the current directory.
 
 Commands:
   orr update  (fetch and fast-forward the configured upstream)
+      During recording, only check for updates. Run again after recording ends.
       Other commands never check for updates.
   orr permissions check
   orr permissions request [--screen]  (request only Screen Recording with --screen)

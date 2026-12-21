@@ -172,7 +172,7 @@ orr autostart disable
 | 立即检查并拉取更新 | `orr update` |
 | 查看所有命令 | `orr --help` |
 
-只有执行 `orr update` 时才会检查 Git 上游并尝试快进更新。其他命令不会检查版本。
+只有执行 `orr update` 时才会检查 Git 上游并尝试快进更新。其他命令不会检查版本。录制期间只检查版本，等录制结束后再运行 `orr update` 安装。
 
 ## 更多文档
 

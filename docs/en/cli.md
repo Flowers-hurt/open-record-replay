@@ -6,9 +6,9 @@ Run from the repository root. Prefix each row with `node bin/orr.js`.
 
 After running `npm run global:enable` once in the repository root, use `orr` from any directory in place of `node bin/orr.js`. The linked command defaults to the repository’s `runs/` and `skill-inputs/`. Explicit relative paths such as `--out runs` resolve from the current directory. Omit these flags to share defaults across directories.
 
-Only `orr update` checks the configured Git upstream and fast-forwards the checkout when possible. Other commands skip update checks.
+Only `orr update` checks the configured Git upstream and fast-forwards the checkout when possible. Other commands skip update checks. During recording, updates are check-only. Run `orr update` again after recording ends. This covers both recording modes, custom output paths and daily rotation. If an update is pending, the command exits nonzero without stopping or restarting the recorder. It does not install later on its own.
 
-Use a trusted upstream. Updates apply on the next invocation. Tracked edits and diverged branches block fast-forwarding. `orr update` exits nonzero on failure. If prompted, run `npm ci` or `npm run build:native` in the checkout.
+Use a trusted upstream. Updates apply on the next invocation. Git preserves unrelated staged and unstaged changes. If updating would overwrite local files, the CLI shows Git’s error. Diverged branches require manual resolution. Fetch times out after 60 seconds. `orr update` exits nonzero on failure. If prompted, run `npm ci` or `npm run build:native` in the checkout.
 
 ```bash
 node bin/orr.js --help

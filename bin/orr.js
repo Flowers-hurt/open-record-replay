@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { withCheckoutLock } from "../packages/cli/src/checkoutLock.mjs";
 import { updateCheckout } from "../packages/cli/src/update.mjs";
 import { main } from "../packages/cli/src/index.mjs";
 
@@ -20,7 +21,11 @@ async function run() {
     }
     return;
   }
-  await main(args, linked ? root : undefined);
+  const execute = () => main(args, linked ? root : undefined);
+  if (args[0] === "record" && ["start", "continuous"].includes(args[1]) && !args.includes("--no-recorder")) {
+    return withCheckoutLock(root, execute);
+  }
+  return execute();
 }
 
 run().catch((error) => {

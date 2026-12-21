@@ -13,7 +13,7 @@ Open Record/Replay records evidence. It does not create the final skill by itsel
 
 After running `npm run global:enable` once in the repository root, use `orr` from any directory in place of `node bin/orr.js`. The linked command defaults to the repository’s `runs/` and `skill-inputs/`. Explicit relative paths such as `--out runs` resolve from the current directory. Omit these flags to share defaults across directories.
 
-Only `orr update` checks the configured Git upstream and fast-forwards the checkout when possible. Other commands skip update checks.
+Only `orr update` checks the configured Git upstream and fast-forwards the checkout when possible. Other commands skip update checks. During recording, updates are check-only. Run `orr update` again after recording ends. Never stop an active recording just to apply an update.
 
 ## CLI Mapping
 

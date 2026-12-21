@@ -2,8 +2,24 @@ import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
+import { withCheckoutLock } from "./checkoutLock.mjs";
 
 const run = promisify(execFile);
+const fetchTimeoutSeconds = 60;
+
+// A running recorder keeps its original arguments across day changes, even
+// for custom output directories and processes started before this upgrade.
+async function recordingInCheckout(root) {
+  const prefix = path.join(root, "packages/platform-macos/.build") + path.sep;
+  let stdout;
+  try {
+    ({ stdout } = await run("/bin/ps", ["-axww", "-o", "command="], { maxBuffer: 16 * 1024 * 1024 }));
+  } catch {
+    throw new Error("无法确认录制进程状态，本次未安装更新。");
+  }
+  return stdout.split("\n").some(line => line.startsWith(prefix) &&
+    /\/orr-platform-macos record(-apps)? --session /.test(line));
+}
 
 export async function updateCheckout(root) {
   if (!existsSync(path.join(root, ".git"))) throw new Error("安装目录不是 Git 工作区。");
@@ -14,11 +30,17 @@ export async function updateCheckout(root) {
   }
   async function git(...args) {
     try {
-      const { stdout } = await run("git", args, { cwd: root, env, timeout: args[0] === "fetch" ? 15000 : 0 });
+      const { stdout } = await run("git", args, { cwd: root, env, timeout: args[0] === "fetch" ? fetchTimeoutSeconds * 1000 : 0 });
       return stdout.trim();
     } catch (error) {
       if (error.code === "ENOENT") throw new Error("找不到 Git。");
-      if (error.killed) throw new Error("Git 更新检查超时。");
+      if (args[0] === "fetch" && error.killed) {
+        throw new Error(`Git 拉取超过 ${fetchTimeoutSeconds} 秒，请检查网络后重试 orr update。`);
+      }
+      if (args[0] === "merge") {
+        const detail = error.stderr?.trim() || "请检查 git status。";
+        throw new Error(`Git 快进更新失败。请在 ${root} 检查以下提示后重试 orr update。\n${detail}`);
+      }
       if (args[0] === "fetch") throw new Error("拉取失败，请检查网络、远端分支和 Git 访问权限。");
       throw new Error(`Git ${args[0]} 失败，请在安装目录检查 git status。`);
     }
@@ -40,14 +62,17 @@ export async function updateCheckout(root) {
   const [ahead, behind] = (await git("rev-list", "--left-right", "--count", head + "..." + target)).split(/\s+/);
   if (behind === "0") return { status: "ahead", message: "本地分支领先远端，无需更新。" };
   if (ahead !== "0") throw new Error("本地与远端分支已分叉，请手动合并。");
-  if (await git("status", "--porcelain", "--untracked-files=no")) {
-    throw new Error("发现新版本，但本地有未提交的改动。请处理后运行 orr update。");
-  }
   const changed = await git("diff", "--name-only", head, target, "--", "package.json", "package-lock.json", "packages/platform-macos");
-  if (await git("branch", "--show-current") !== branch || await git("rev-parse", "HEAD") !== head) {
-    throw new Error("检查期间本地分支发生变化，请重试。");
-  }
-  await git("merge", "--ff-only", "--no-autostash", "--no-overwrite-ignore", target);
+  await withCheckoutLock(root, async () => {
+    if (await recordingInCheckout(root)) {
+      throw new Error(`发现新版本（${short}），正在录制，本次未安装更新。录制结束后请重新运行 orr update。`);
+    }
+    if (await git("branch", "--show-current") !== branch || await git("rev-parse", "HEAD") !== head) {
+      throw new Error("检查期间本地分支发生变化，请重试。");
+    }
+    // Let Git check for overwrites while applying the fast-forward. Unrelated edits can stay staged or unstaged.
+    await git("merge", "--ff-only", "--no-autostash", "--no-overwrite-ignore", target);
+  });
   const steps = [];
   if (/^package(-lock)?\.json$/m.test(changed)) steps.push("npm ci");
   if (changed.includes("packages/platform-macos/")) steps.push("npm run build:native");

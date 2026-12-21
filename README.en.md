@@ -172,7 +172,7 @@ Single demonstrations live under `runs/sessions/<session-id>/` in the project.
 | Check for and apply updates now | `orr update` |
 | List all commands | `orr --help` |
 
-Only `orr update` checks the configured Git upstream and fast-forwards the checkout when possible. Other commands skip update checks.
+Only `orr update` checks the configured Git upstream and fast-forwards the checkout when possible. Other commands skip update checks. During recording, updates are check-only. Run `orr update` again after recording ends.
 
 ## Further reading
 
