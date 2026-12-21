@@ -1,9 +1,11 @@
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { readEvents, readJson } from "./store.mjs";
 
+const project = fileURLToPath(new URL("../../../", import.meta.url));
 const REGISTRY_PATH = "fixtures/source-of-truth/registry.json";
 
-export async function listQualitySources({ cwd = process.cwd() } = {}) {
+export async function listQualitySources({ cwd = project } = {}) {
   const registry = await readJson(path.resolve(cwd, REGISTRY_PATH));
   const sources = [];
   for (const source of registry.sources ?? []) {
@@ -20,14 +22,14 @@ export async function listQualitySources({ cwd = process.cwd() } = {}) {
   return sources;
 }
 
-export async function getQualitySource(id, { cwd = process.cwd() } = {}) {
+export async function getQualitySource(id, { cwd = project } = {}) {
   const sources = await listQualitySources({ cwd });
   const source = sources.find((item) => item.id === id);
   if (!source) throw new Error(`Unknown quality source: ${id}`);
   return source;
 }
 
-export async function compareRecordingToSource({ eventsPath, sourceId, cwd = process.cwd() }) {
+export async function compareRecordingToSource({ eventsPath, sourceId, cwd = project }) {
   if (!eventsPath) throw new Error("eventsPath is required");
   const source = await getQualitySource(sourceId, { cwd });
   const candidateEvents = await readEvents(eventsPath);

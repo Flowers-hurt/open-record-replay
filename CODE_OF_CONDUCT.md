@@ -1,7 +1,9 @@
-# Code of Conduct
+# 行为准则
 
-This project uses a simple standard: be respectful, constructive, and focused on improving the software.
+[中文首页](README.md) · [English](docs/en/CODE_OF_CONDUCT.md)
 
-Unacceptable behavior includes harassment, personal attacks, doxxing, sharing private recordings or secrets without consent, and deliberately disruptive behavior.
+请尊重彼此，提出具体、建设性的意见，围绕如何改进软件展开讨论。
 
-If there is a conduct issue, contact the project maintainers privately. Do not include raw recordings, secrets, or private event streams in public reports.
+禁止骚扰、人身攻击、公开他人私人信息、未经同意分享录制或密钥，以及故意扰乱协作。
+
+遇到相关问题，请私下联系项目维护者。公开报告中请勿包含原始录制、密钥或私人事件流。

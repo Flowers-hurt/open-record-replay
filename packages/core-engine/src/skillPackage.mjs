@@ -52,12 +52,14 @@ Prefer detailed, step-by-step Computer Use instructions over vague summaries. If
 
 export async function prepareSkillEvidencePackage({ sessionId = "latest", runs = "runs", out = "skill-inputs" } = {}) {
   const session = await getSession(sessionId, runs);
+  if (session.status !== "completed") throw new Error("Only completed sessions can be packaged.");
   const eventsPath = session.artifacts?.events_path;
   if (!eventsPath || !existsSync(eventsPath)) {
     throw new Error(`events.jsonl not found for session: ${session.id}`);
   }
 
   const packageDir = path.resolve(process.cwd(), out, session.id);
+  if (packageDir === path.dirname(eventsPath)) throw new Error("Package output overlaps the recording.");
   await ensureDir(packageDir);
 
   const sourceSessionPath = path.join(path.dirname(eventsPath), "session.json");
@@ -65,12 +67,11 @@ export async function prepareSkillEvidencePackage({ sessionId = "latest", runs =
   const targetEventsPath = path.join(packageDir, "events.jsonl");
   const targetReadmePath = path.join(packageDir, "README.md");
 
-  if (existsSync(sourceSessionPath)) {
-    await copyFile(sourceSessionPath, targetSessionPath);
-  } else {
-    await writeJson(targetSessionPath, session);
-  }
+  // Only export the public fields. The input directory may have been moved,
+  // or the public metadata may be missing from an older session.
+  const { id, startedAt, endedAt, endReason } = session;
   await copyFile(eventsPath, targetEventsPath);
+  await writeJson(targetSessionPath, { id, startedAt, endedAt, endReason, eventsPath: "events.jsonl" });
   await writeFile(targetReadmePath, README, "utf8");
 
   return {

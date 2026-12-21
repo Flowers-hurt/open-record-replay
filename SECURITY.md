@@ -1,35 +1,21 @@
-# Security Policy
+# 安全政策
 
-Open Record/Replay captures local desktop activity. Treat recordings as sensitive by default.
+[中文首页](README.md) · [English](docs/en/SECURITY.md)
 
-## Sensitive Data
+当前项目处于 Alpha 阶段，安全修复面向 `main` 分支。
 
-`events.jsonl` can contain:
+## 保护录制数据
 
-- Window titles.
-- URLs.
-- Typed text.
-- Selected text.
-- File names and local paths.
-- Accessibility tree text from apps and web pages.
-- UI labels that may reveal account, document, project, or customer data.
+将原始事件和证据包都视为敏感资料。窗口标题、网址、键盘输入、选中文本、文件路径和辅助功能树可能暴露账户、项目或客户信息。按天归档不会自动脱敏或清理。分享前请按[隐私说明](docs/privacy.md)审查所有副本。
 
-Do not publish raw recordings unless you have reviewed and sanitized them.
+默认在本地保存录制，以事件流为主要依据，截图仅作为可选辅助信息。用户明确确认后才开始登录录制。最终技能由宿主创建，其中应使用参数代替敏感值。
 
-## Supported Versions
+## 报告问题
 
-This project is currently alpha. Security fixes target the current `main` branch.
+发现安全漏洞或隐私问题时，请私下联系维护者。如需提交公开议题，仅描述受影响的模块和现象，使用合成数据说明。不要附上原始录制、密钥、私人截图或含个人信息的事件流。
 
-## Reporting Issues
+真实录制需要权限预检。权限诊断会包含本机程序路径，公开问题报告前请移除个人目录名。
 
-If you find a vulnerability or privacy issue, do not open a public issue with sensitive details. Contact the project maintainers privately, or open a minimal public issue that states the affected area without including raw recordings, secrets, screenshots, or private event streams.
+手动全屏截图可能需要额外的屏幕录制权限。请将 PNG 文件视为敏感信息，不要提交到仓库。
 
-## Safe Defaults
-
-The project should preserve these defaults:
-
-- Recordings are stored locally.
-- `events.jsonl` remains the source of truth.
-- Screenshots are auxiliary and optional, not required for the core recorder.
-- Final skill creation is delegated to the host agent's native skill creator.
-- Sensitive values should not be copied into generated skills.
+录制和截图由 CLI 调用 Swift 可执行文件完成。仅截图时检查 `screenCaptureTrusted`，需要时用 `permissions request --screen` 单独申请。事件录制只检查 `recorderReady`。

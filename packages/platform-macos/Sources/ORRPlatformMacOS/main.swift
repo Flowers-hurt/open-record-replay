@@ -23,6 +23,7 @@ struct PermissionStatus: Codable {
     let timestamp: String
     let accessibilityTrusted: Bool
     let inputMonitoringTrusted: Bool
+    let screenCaptureTrusted: Bool
     let recorderReady: Bool
     let missing: [String]
     let instructions: [String]
@@ -45,223 +46,15 @@ struct KeyboardContext {
     let timestamp: String
 }
 
-final class RecordingHUDDragHandle: NSView {
-    override init(frame frameRect: NSRect) {
-        super.init(frame: frameRect)
-        build()
-    }
-
-    required init?(coder: NSCoder) {
-        super.init(coder: coder)
-        build()
-    }
-
-    private func build() {
-        wantsLayer = true
-        layer?.backgroundColor = NSColor(calibratedWhite: 0.12, alpha: 0.95).cgColor
-        layer?.cornerRadius = 17
-
-        let icon = NSTextField(labelWithString: "≡")
-        icon.translatesAutoresizingMaskIntoConstraints = false
-        icon.textColor = NSColor.white.withAlphaComponent(0.55)
-        icon.font = NSFont.systemFont(ofSize: 22, weight: .semibold)
-        icon.alignment = .center
-        addSubview(icon)
-        NSLayoutConstraint.activate([
-            icon.centerXAnchor.constraint(equalTo: centerXAnchor),
-            icon.centerYAnchor.constraint(equalTo: centerYAnchor, constant: -1)
-        ])
-    }
-
-    override func mouseDown(with event: NSEvent) {
-        window?.performDrag(with: event)
-    }
-}
-
-final class RecordingHUD: NSObject {
-    weak var recorder: NativeRecorder?
-    let panel: NSPanel
-    let timerLabel = NSTextField(labelWithString: "00:00")
-    let statusLabel = NSTextField(labelWithString: "Recording")
-    let hintLabel = NSTextField(labelWithString: "Open Record/Replay")
-    let statusDot = NSView()
-    let pauseButton = NSButton(title: "Pause", target: nil, action: nil)
-    let stopButton = NSButton(title: "■", target: nil, action: nil)
-    let startedAt = Date()
-    var timer: Timer?
-    var paused = false
-    var controlsLaidOut = false
-    var pauseStartedAt: Date?
-    var totalPausedSeconds: TimeInterval = 0
-
-    init(recorder: NativeRecorder) {
-        self.recorder = recorder
-        self.panel = NSPanel(
-            contentRect: NSRect(x: 0, y: 0, width: 430, height: 58),
-            styleMask: [.borderless, .nonactivatingPanel],
-            backing: .buffered,
-            defer: false
-        )
-        super.init()
-        build()
-    }
-
-    func show() {
-        guard let screen = NSScreen.main else { return }
-        let frame = screen.visibleFrame
-        panel.setFrameOrigin(NSPoint(x: frame.midX - panel.frame.width / 2, y: frame.minY + 110))
-        panel.orderFrontRegardless()
-        timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
-            self?.updateTimer()
-        }
-    }
-
-    func close() {
-        timer?.invalidate()
-        panel.orderOut(nil)
-    }
-
-    private func build() {
-        panel.isOpaque = false
-        panel.backgroundColor = .clear
-        panel.level = .statusBar
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
-        panel.ignoresMouseEvents = false
-
-        let root = NSView(frame: panel.contentView?.bounds ?? NSRect(x: 0, y: 0, width: 430, height: 58))
-        root.autoresizingMask = [.width, .height]
-        root.wantsLayer = true
-        root.layer?.backgroundColor = NSColor(calibratedWhite: 1, alpha: 0.96).cgColor
-        root.layer?.cornerRadius = 29
-        root.layer?.masksToBounds = true
-        root.layer?.borderWidth = 1
-        root.layer?.borderColor = NSColor.black.withAlphaComponent(0.06).cgColor
-
-        let stack = NSStackView(frame: root.bounds)
-        stack.orientation = .horizontal
-        stack.alignment = .centerY
-        stack.distribution = .fill
-        stack.spacing = 10
-        stack.autoresizingMask = [.width, .height]
-        stack.edgeInsets = NSEdgeInsets(top: 0, left: 18, bottom: 0, right: 10)
-
-        statusDot.wantsLayer = true
-        statusDot.layer?.backgroundColor = NSColor.systemRed.cgColor
-        statusDot.layer?.cornerRadius = 5
-        statusDot.widthAnchor.constraint(equalToConstant: 9).isActive = true
-        statusDot.heightAnchor.constraint(equalToConstant: 9).isActive = true
-
-        statusLabel.textColor = NSColor(calibratedWhite: 0.15, alpha: 1)
-        statusLabel.font = NSFont.systemFont(ofSize: 17, weight: .semibold)
-        statusLabel.widthAnchor.constraint(equalToConstant: 82).isActive = true
-
-        hintLabel.textColor = NSColor(calibratedWhite: 0.55, alpha: 1)
-        hintLabel.font = NSFont.systemFont(ofSize: 15, weight: .regular)
-        hintLabel.lineBreakMode = .byTruncatingTail
-
-        timerLabel.textColor = NSColor(calibratedWhite: 0.46, alpha: 1)
-        timerLabel.font = NSFont.monospacedDigitSystemFont(ofSize: 15, weight: .semibold)
-        timerLabel.alignment = .right
-        timerLabel.widthAnchor.constraint(equalToConstant: 50).isActive = true
-
-        stylePauseButton(paused: false)
-        styleStopButton()
-        let dragHandle = RecordingHUDDragHandle(frame: NSRect(x: 0, y: 0, width: 34, height: 44))
-        dragHandle.widthAnchor.constraint(equalToConstant: 34).isActive = true
-        dragHandle.heightAnchor.constraint(equalToConstant: 44).isActive = true
-
-        stack.addArrangedSubview(statusDot)
-        stack.addArrangedSubview(statusLabel)
-        stack.addArrangedSubview(hintLabel)
-        stack.addArrangedSubview(timerLabel)
-        stack.addArrangedSubview(pauseButton)
-        stack.addArrangedSubview(stopButton)
-        stack.addArrangedSubview(dragHandle)
-        root.addSubview(stack)
-        panel.contentView = root
-    }
-
-    private func stylePauseButton(paused: Bool) {
-        pauseButton.title = paused ? "Resume" : "Pause"
-        pauseButton.target = self
-        pauseButton.action = #selector(togglePause)
-        pauseButton.isBordered = false
-        pauseButton.bezelStyle = .regularSquare
-        pauseButton.font = NSFont.systemFont(ofSize: 13, weight: .semibold)
-        pauseButton.contentTintColor = paused ? NSColor.systemOrange : NSColor(calibratedWhite: 0.16, alpha: 1)
-        pauseButton.setButtonType(.momentaryChange)
-        pauseButton.wantsLayer = true
-        pauseButton.layer?.backgroundColor = (paused ? NSColor.systemOrange.withAlphaComponent(0.12) : NSColor.black.withAlphaComponent(0.06)).cgColor
-        pauseButton.layer?.cornerRadius = 18
-        if !controlsLaidOut {
-            pauseButton.widthAnchor.constraint(equalToConstant: 72).isActive = true
-            pauseButton.heightAnchor.constraint(equalToConstant: 36).isActive = true
-        }
-    }
-
-    private func styleStopButton() {
-        stopButton.title = "■"
-        stopButton.target = self
-        stopButton.action = #selector(stopRecording)
-        stopButton.isBordered = false
-        stopButton.bezelStyle = .regularSquare
-        stopButton.contentTintColor = NSColor.white
-        stopButton.font = NSFont.systemFont(ofSize: 14, weight: .bold)
-        stopButton.setButtonType(.momentaryChange)
-        stopButton.wantsLayer = true
-        stopButton.layer?.backgroundColor = NSColor.black.cgColor
-        stopButton.layer?.cornerRadius = 20
-        if !controlsLaidOut {
-            stopButton.widthAnchor.constraint(equalToConstant: 40).isActive = true
-            stopButton.heightAnchor.constraint(equalToConstant: 40).isActive = true
-            controlsLaidOut = true
-        }
-    }
-
-    private func updateTimer() {
-        let now = Date()
-        let currentPause = paused ? now.timeIntervalSince(pauseStartedAt ?? now) : 0
-        let seconds = max(0, Int(now.timeIntervalSince(startedAt) - totalPausedSeconds - currentPause))
-        timerLabel.stringValue = "\(seconds / 60):\(String(format: "%02d", seconds % 60))"
-    }
-
-    func setPaused(_ paused: Bool) {
-        if paused && !self.paused {
-            pauseStartedAt = Date()
-        }
-        if !paused && self.paused, let pauseStartedAt {
-            totalPausedSeconds += Date().timeIntervalSince(pauseStartedAt)
-            self.pauseStartedAt = nil
-        }
-        self.paused = paused
-        statusLabel.stringValue = paused ? "Paused" : "Recording"
-        hintLabel.stringValue = paused ? "Capture is paused" : "Open Record/Replay"
-        statusDot.layer?.backgroundColor = (paused ? NSColor.systemOrange : NSColor.systemRed).cgColor
-        timerLabel.textColor = paused ? NSColor.systemOrange : NSColor(calibratedWhite: 0.46, alpha: 1)
-        stylePauseButton(paused: paused)
-    }
-
-    @objc private func togglePause() {
-        if paused {
-            recorder?.resumeFromHUD()
-        } else {
-            recorder?.pauseFromHUD()
-        }
-    }
-
-    @objc private func stopRecording() {
-        recorder?.stopFromHUD()
-    }
-}
-
 final class NativeRecorder {
-    let sessionPath: String
-    let eventsPath: String
-    let manifestPath: String?
-    var hud: RecordingHUD?
+    var sessionPath: String
+    var eventsPath: String
+    var manifestPath: String?
+    var day: String?
+    let timestampParser = ISO8601DateFormatter()
+    private var statusItem: NSStatusItem?
     var nextId: Int
     var stopped = false
-    var paused = false
     var previousWindowKey = ""
     var previousWindowSemanticKey = ""
     var previousWindowIdentity = ""
@@ -278,6 +71,7 @@ final class NativeRecorder {
     var eventTap: CFMachPort?
 
     init(sessionPath: String, eventsPath: String, manifestPath: String?) {
+        self.day = readJSONObject(path: sessionPath)?["day"] as? String
         self.sessionPath = sessionPath
         self.eventsPath = eventsPath
         self.manifestPath = manifestPath
@@ -286,8 +80,17 @@ final class NativeRecorder {
 
     func run() {
         NSApplication.shared.setActivationPolicy(.accessory)
-        hud = RecordingHUD(recorder: self)
-        hud?.show()
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        statusItem = item
+        guard let button = item.button else {
+            finish(endReason: "indicator_unavailable", status: "failed", stopSource: "startup")
+            return
+        }
+        button.image = NSImage(systemSymbolName: "record.circle.fill", accessibilityDescription: "Open Record/Replay recording")
+        button.contentTintColor = .systemRed
+        button.title = " REC"
+        button.imagePosition = .imageLeading
+        button.toolTip = "Open Record/Replay · Recording · Stop with orr record stop"
 
         signal(SIGTERM, SIG_IGN)
         signal(SIGINT, SIG_IGN)
@@ -300,28 +103,40 @@ final class NativeRecorder {
         sigint.setEventHandler { [weak self] in self?.finish(endReason: "recording_controls_stopped", status: "completed", stopSource: "signal") }
         sigint.resume()
 
-        append([
-            "kind": "recorder.started",
-            "timestamp": isoNow(),
-            "recorder": [
-                "kind": "native-macos-recorder",
-                "captures": ["ax_full_tree", "mouse", "keyboard", "selection"]
-            ],
-            "permissions": [
-                "accessibilityTrusted": AXIsProcessTrusted()
-            ]
-        ])
-
-        if !AXIsProcessTrusted() {
-            append([
-                "kind": "recorder.observation_failed",
-                "timestamp": isoNow(),
-                "observation": ["source": "accessibility"],
-                "error": "Accessibility permission is not trusted for this process."
+        guard currentPermissionStatus(request: false).recorderReady else {
+            finish(endReason: "permissions_missing", status: "failed", stopSource: "startup")
+            return
+        }
+        guard var state = readJSONObject(path: sessionPath) else { exit(1) }
+        var root = URL(fileURLWithPath: sessionPath).deletingLastPathComponent().deletingLastPathComponent()
+        if day != nil { root.deleteLastPathComponent() }
+        // Keep the lock descriptor open until exit, including across day changes.
+        let lock = open(root.appendingPathComponent(".recorder.lock").path, O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
+        guard lock >= 0, flock(lock, LOCK_EX | LOCK_NB) == 0 else {
+            finish(endReason: lock < 0 ? "lock_unavailable" : "recorder_busy", status: "failed", stopSource: "startup")
+            return
+        }
+        installEventTap()
+        guard let eventTap, CGEvent.tapIsEnabled(tap: eventTap) else {
+            finish(endReason: "event_tap_unavailable", status: "failed", stopSource: "startup")
+            return
+        }
+        state["recorder"] = ["kind": "native-macos-recorder", "pid": getpid(), "started_at": isoNow()]
+        guard writeJSONObject(state, path: sessionPath) else {
+            finish(endReason: "state_write_failed", status: "failed", stopSource: "startup")
+            return
+        }
+        let initialPath = sessionPath
+        rotateIfNeeded()
+        if sessionPath == initialPath {
+            writeRow([
+                "kind": "recorder.started", "timestamp": isoNow(),
+                "recorder": ["kind": "native-macos-recorder",
+                             "captures": ["ax_full_tree", "mouse", "keyboard", "selection"]],
+                "permissions": ["accessibilityTrusted": true, "inputMonitoringTrusted": true]
             ])
         }
-
-        installEventTap()
+        FileHandle.standardOutput.write(Data("ready\n".utf8))
         captureWindowIfChanged(force: true)
         pollSelectionIfChanged()
 
@@ -331,77 +146,27 @@ final class NativeRecorder {
                 timer.invalidate()
                 return
             }
-            if self.paused { return }
+            self.rotateIfNeeded()
             self.flushKeyboardBufferIfIdle()
             self.captureWindowIfChanged(force: false)
             self.pollSelectionIfChanged()
         }
 
-        NSApplication.shared.run()
-    }
-
-    func stop() {
-        finish(endReason: "recording_controls_stopped", status: "completed", stopSource: "api")
-    }
-
-    func stopFromHUD() {
-        append([
-            "kind": "recording_control.stop_clicked",
-            "timestamp": isoNow(),
-            "recorder": ["kind": "native-macos-recorder", "source": "hud"]
-        ])
-        finish(endReason: "recording_controls_stopped", status: "completed", stopSource: "hud")
-    }
-
-    func pauseFromHUD() {
-        if stopped || paused { return }
-        flushKeyboardBuffer()
-        paused = true
-        mouseDown = nil
-        hud?.setPaused(true)
-        append([
-            "kind": "recording_control.pause_clicked",
-            "timestamp": isoNow(),
-            "recorder": ["kind": "native-macos-recorder", "source": "hud"]
-        ])
-        append([
-            "kind": "recorder.paused",
-            "timestamp": isoNow(),
-            "recorder": ["kind": "native-macos-recorder", "source": "hud"]
-        ])
-    }
-
-    func resumeFromHUD() {
-        if stopped || !paused { return }
-        paused = false
-        previousWindowKey = ""
-        previousWindowSemanticKey = ""
-        previousWindowIdentity = ""
-        previousWindowTree = ""
-        previousSelectionKey = ""
-        hud?.setPaused(false)
-        append([
-            "kind": "recording_control.resume_clicked",
-            "timestamp": isoNow(),
-            "recorder": ["kind": "native-macos-recorder", "source": "hud"]
-        ])
-        append([
-            "kind": "recorder.resumed",
-            "timestamp": isoNow(),
-            "recorder": ["kind": "native-macos-recorder", "source": "hud"]
-        ])
-        captureWindowIfChanged(force: true)
-        pollSelectionIfChanged(force: true)
+        withExtendedLifetime((self, sigterm, sigint)) {
+            NSApplication.shared.run()
+        }
     }
 
     func finish(endReason: String, status: String, stopSource: String) {
         if stopped { return }
+        if status != "failed" { rotateIfNeeded() }
         stopped = true
         flushKeyboardBuffer()
-        hud?.close()
+
         if let eventTap {
             CGEvent.tapEnable(tap: eventTap, enable: false)
         }
+        if let statusItem { NSStatusBar.system.removeStatusItem(statusItem) }
         append([
             "kind": "recorder.stopped",
             "timestamp": isoNow(),
@@ -415,7 +180,7 @@ final class NativeRecorder {
         ])
         updateSessionFiles(endedAt: endedAt, endReason: endReason, status: status)
         writeManifest()
-        exit(0)
+        exit(status == "failed" ? 1 : 0)
     }
 
     func installEventTap() {
@@ -454,18 +219,7 @@ final class NativeRecorder {
     }
 
     func handleEvent(type: CGEventType, event: CGEvent) {
-        if paused {
-            switch type {
-            case .tapDisabledByTimeout, .tapDisabledByUserInput:
-                if let eventTap {
-                    CGEvent.tapEnable(tap: eventTap, enable: true)
-                }
-            default:
-                break
-            }
-            return
-        }
-
+        rotateIfNeeded()
         switch type {
         case .leftMouseDown:
             mouseDown = mouseContext(event: event, button: "left")
@@ -604,7 +358,9 @@ final class NativeRecorder {
 
         let text = unicodeString(from: event)
         if text.isEmpty || text.trimmingCharacters(in: .controlCharacters).isEmpty { return }
-        let keyboardContext = KeyboardContext(app: context.app, window: context.window, target: context.target, timestamp: isoNow())
+        let inputDate = Date()
+        rotateIfNeeded(at: inputDate)
+        let keyboardContext = KeyboardContext(app: context.app, window: context.window, target: context.target, timestamp: timestampParser.string(from: inputDate))
         if let existing = keyboardBufferContext,
            stableJSONString(existing.app) == stableJSONString(keyboardContext.app),
            stableJSONString(existing.window) == stableJSONString(keyboardContext.window),
@@ -630,7 +386,7 @@ final class NativeRecorder {
 
     func flushKeyboardBuffer() {
         guard !keyboardBuffer.isEmpty, let context = keyboardBufferContext else { return }
-        append([
+        writeRow([
             "kind": "keyboard.text_input",
             "timestamp": context.timestamp,
             "app": context.app,
@@ -758,7 +514,7 @@ final class NativeRecorder {
 
     func schedulePostActionObservation() {
         DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(300)) { [weak self] in
-            guard let self, !self.stopped, !self.paused else { return }
+            guard let self, !self.stopped else { return }
             self.captureWindowIfChanged(force: false)
             self.pollSelectionIfChanged()
         }
@@ -912,29 +668,41 @@ final class NativeRecorder {
     }
 
     func append(_ event: [String: Any]) {
+        if day != nil, !stopped, let timestamp = event["timestamp"] as? String,
+           let date = timestampParser.date(from: timestamp) {
+            rotateIfNeeded(at: date)
+        }
+        writeRow(event)
+    }
+
+    func writeRow(_ event: [String: Any]) {
         var row = event
         row["id"] = nextId
-        nextId += 1
-        guard JSONSerialization.isValidJSONObject(row),
-              let data = try? JSONSerialization.data(withJSONObject: row, options: []),
-              let line = String(data: data, encoding: .utf8) else {
-            return
-        }
-        if let handle = FileHandle(forWritingAtPath: eventsPath) {
-            handle.seekToEndOfFile()
-            handle.write((line + "\n").data(using: .utf8)!)
-            try? handle.close()
+        do {
+            var data = try JSONSerialization.data(withJSONObject: row)
+            data.append(0x0a)
+            let handle = try FileHandle(forWritingTo: URL(fileURLWithPath: eventsPath))
+            defer { try? handle.close() }
+            try handle.seekToEnd()
+            try handle.write(contentsOf: data)
+            nextId += 1
+        } catch {
+            // Do not recursively append a stop event to a failed stream.
+            updateSessionFiles(endedAt: isoNow(), endReason: "event_write_failed", status: "failed")
+            exit(1)
         }
     }
 
     func writeManifest() {
         guard let manifestPath else { return }
-        let count = NativeRecorder.nextEventId(eventsPath: eventsPath) - 1
+        let count = nextId - 1
         let payload: [String: Any] = [
             "schema_version": 1,
             "kind": "recording_manifest",
             "events_path": eventsPath,
             "event_count": count,
+            "ended_at": readJSONObject(path: sessionPath)?["endedAt"] ?? isoNow(),
+            "includes_session_ended": true,
             "generated_at": isoNow(),
             "recorder": "native-macos-recorder"
         ]
@@ -1609,12 +1377,16 @@ func readJSONObject(path: String) -> [String: Any]? {
     return dictionary
 }
 
-func writeJSONObject(_ value: [String: Any], path: String) {
+@discardableResult
+func writeJSONObject(_ value: [String: Any], path: String) -> Bool {
     guard JSONSerialization.isValidJSONObject(value),
           let data = try? JSONSerialization.data(withJSONObject: value, options: [.prettyPrinted, .sortedKeys]) else {
-        return
+        return false
     }
-    try? data.write(to: URL(fileURLWithPath: path))
+    do {
+        try data.write(to: URL(fileURLWithPath: path), options: .atomic)
+        return true
+    } catch { return false }
 }
 
 func isoNow() -> String {
@@ -1638,8 +1410,8 @@ func currentPermissionStatus(request: Bool) -> PermissionStatus {
         inputMonitoringTrusted ? nil : "input_monitoring"
     ].compactMap { $0 }
     let instructions = [
-        accessibilityTrusted ? nil : "Enable Privacy & Security -> Accessibility for the launching app, Node.js, Terminal, or orr-platform-macos.",
-        inputMonitoringTrusted ? nil : "Enable Privacy & Security -> Input Monitoring for the launching app, Node.js, Terminal, or orr-platform-macos."
+        accessibilityTrusted ? nil : "Enable Privacy & Security -> Accessibility for the terminal or host that launches orr.",
+        inputMonitoringTrusted ? nil : "Enable Privacy & Security -> Input Monitoring for the terminal or host that launches orr."
     ].compactMap { $0 }
 
     return PermissionStatus(
@@ -1648,6 +1420,7 @@ func currentPermissionStatus(request: Bool) -> PermissionStatus {
         timestamp: isoNow(),
         accessibilityTrusted: accessibilityTrusted,
         inputMonitoringTrusted: inputMonitoringTrusted,
+        screenCaptureTrusted: CGPreflightScreenCaptureAccess(),
         recorderReady: accessibilityTrusted && inputMonitoringTrusted,
         missing: missing,
         instructions: instructions
@@ -1681,6 +1454,23 @@ func parseArgs(_ argv: [String]) -> [String: String] {
 let args = Array(CommandLine.arguments.dropFirst())
 
 switch args.first {
+case "screen-request":
+    if !CGPreflightScreenCaptureAccess() { _ = CGRequestScreenCaptureAccess() }
+    printJSON(currentPermissionStatus(request: false))
+case "screenshot":
+    let options = parseArgs(Array(args.dropFirst()))
+    guard let target = options["output"], let display = Int(options["display"] ?? "1") else { exit(2) }
+    Task {
+        do {
+            try await captureScreen(display: display, destination: target)
+            printJSON(["status": "saved"])
+            exit(0)
+        } catch {
+            printJSON(["error": String(describing: error)])
+            exit(1)
+        }
+    }
+    RunLoop.current.run()
 case "permissions-check":
     printJSON(currentPermissionStatus(request: false))
 case "permissions-request":
@@ -1722,6 +1512,8 @@ default:
     Commands:
       permissions-check   Print macOS Accessibility/Input Monitoring status as JSON.
       permissions-request Request macOS Accessibility/Input Monitoring permissions, then print status.
+      screen-request       Request screen recording access for screenshots.
+      screenshot           Save one screenshot with --display and --output.
       record               Record native macOS AX/input events to events.jsonl.
       active-window-tree   Print frontmost app metadata and permission trust state.
       open-chrome          Open YouTube in Google Chrome.

@@ -5,11 +5,11 @@
 <h1 align="center">Open Record/Replay</h1>
 
 <p align="center">
-  <strong>Teach Computer Use agents by demonstration.</strong>
+  <strong>演示一次桌面操作，让智能体学会这套流程。</strong>
 </p>
 
 <p align="center">
-  Record a macOS workflow once, save the evidence, and let an agent turn it into a reusable skill.
+  在 Mac 上记录操作和界面变化，交给智能体生成可复用的技能。
 </p>
 
 <p align="center">
@@ -20,242 +20,10 @@
 </p>
 
 <p align="center">
-  English | <a href="#简体中文">简体中文</a>
+  简体中文 | <a href="./README.en.md">English</a>
 </p>
 
-Open Record/Replay is a local-first macOS recorder for workflows that are easier to show than to write down. It captures a user's real desktop actions into structured artifacts such as `session.json` and `events.jsonl`, validates the recording quality, and packages the evidence for an agent's skill creation flow.
-
-The goal is simple: if a user can demonstrate a desktop workflow once, an agent should have enough evidence to learn it.
-
-```mermaid
-flowchart LR
-  A["User demonstrates a macOS workflow"] --> B["Open Record/Replay records events"]
-  B --> C["session.json + events.jsonl"]
-  C --> D["Validate recording quality"]
-  D --> E["Prepare skill input package"]
-  E --> F["Agent creates its own reusable Computer Use skill"]
-```
-
-## Why This Exists
-
-Some workflows are hard to describe as prompts:
-
-- They depend on visible desktop UI.
-- They involve file pickers, menus, modals, or drag-and-drop.
-- They span multiple apps.
-- They depend on personal workspace layout or team-specific conventions.
-- They are easier to learn from a demonstration than from a written runbook.
-
-Open Record/Replay gives agents a concrete evidence stream instead of asking them to infer the workflow from a vague description.
-
-## What You Can Record
-
-Open Record/Replay can capture action-level evidence for workflows such as:
-
-- Sending files or images through a desktop chat app.
-- Creating a document and sharing its link.
-- Opening a browser page, searching, and starting the right media.
-- Moving between browser and desktop apps.
-- Repeating a UI process that is not covered by a clean API or connector.
-
-The recorder can capture:
-
-- `window.changed`
-- `mouse.click`
-- `mouse.drag`
-- `keyboard.text_input`
-- `keyboard.submit`
-- `selection.changed`
-- app/window attribution
-- UI targets
-- selected items
-- Accessibility tree or diff context
-
-`events.jsonl` is the primary evidence. Screenshots are not part of the current core recording path.
-
-## Quick Demo
-
-This is the typical flow for teaching an agent a new desktop workflow.
-
-```bash
-git clone https://github.com/humblebanana/open-record-replay.git
-cd open-record-replay
-npm install
-npm run check
-```
-
-Check macOS permissions:
-
-```bash
-node bin/orr.js permissions check
-```
-
-Request missing permissions:
-
-```bash
-node bin/orr.js permissions request
-```
-
-Start a recording:
-
-```bash
-node bin/orr.js record start --name send-file-demo --out runs --request-permissions
-```
-
-Now demonstrate the workflow on your Mac. For example:
-
-1. Open a desktop chat app.
-2. Choose a recipient or channel.
-3. Attach a local file.
-4. Confirm the upload.
-5. Send a short follow-up message.
-
-When finished, stop the recording:
-
-```bash
-node bin/orr.js record stop latest
-```
-
-Validate the evidence:
-
-```bash
-node bin/orr.js session validate-recording latest
-```
-
-Prepare a skill input package:
-
-```bash
-node bin/orr.js skill prepare latest --runs runs --out skill-inputs
-```
-
-The package will be written to:
-
-```text
-skill-inputs/<session-id>/
-├── README.md
-├── events.jsonl
-└── session.json
-```
-
-Give this directory to the current agent's skill creation flow.
-
-## Output Artifacts
-
-Recording output:
-
-```text
-runs/sessions/<session-id>/
-├── session.json
-├── events.jsonl
-├── orr_session.json
-└── recording_manifest.json
-```
-
-Skill input package:
-
-```text
-skill-inputs/<session-id>/
-├── README.md
-├── events.jsonl
-└── session.json
-```
-
-`session.json` records the recording boundary, timing, and event path. `events.jsonl` is the source of truth for what happened during the demonstration.
-
-## Agent Integration
-
-This repository includes a host instruction skill:
-
-[skills/open-record-replay/SKILL.md](./skills/open-record-replay/SKILL.md)
-
-An agent should use it to understand when to start recording, when to stop, how to inspect `events.jsonl`, and how to hand the evidence package to its own skill creation flow.
-
-Expected agent flow:
-
-1. Check or request required macOS permissions.
-2. Start recording only when the user is ready.
-3. After recording starts, stop the current turn and wait for the user to finish the demonstration.
-4. Stop the recorder when the user says the demonstration is complete.
-5. Read `session.json` and `events.jsonl`.
-6. Validate the recording.
-7. Prepare the skill input package.
-8. Use the agent's own skill creation system to create and validate the final skill.
-
-## CLI Reference
-
-```bash
-node bin/orr.js permissions check
-node bin/orr.js permissions request
-node bin/orr.js record start --name my-workflow --out runs --request-permissions
-node bin/orr.js record stop latest
-node bin/orr.js session list
-node bin/orr.js session inspect latest
-node bin/orr.js session events latest
-node bin/orr.js session validate-recording latest
-node bin/orr.js skill prepare latest --runs runs --out skill-inputs
-```
-
-The stable public path is recording, validation, and skill input packaging.
-
-## Requirements
-
-- macOS.
-- Node.js 18+.
-- Swift toolchain / Xcode Command Line Tools.
-- Accessibility permission.
-- Input Monitoring permission.
-
-The core recorder does not require Screen Recording.
-
-## Privacy
-
-Recordings are local by default, but `events.jsonl` can contain sensitive data:
-
-- Window titles.
-- URLs.
-- Typed text.
-- Selected text.
-- File names.
-- Local paths.
-- Accessibility tree text from apps and web pages.
-
-Review recordings before sharing them. Do not publish raw recordings that contain secrets, private documents, customer data, internal URLs, or personal information.
-
-See [Privacy](./docs/privacy.md).
-
-## Status
-
-Open Record/Replay is alpha software.
-
-Current public scope:
-
-```text
-macOS native recorder
-+ CLI
-+ session.json / events.jsonl
-+ recording validation
-+ skill input package
-+ host-agent skill creation handoff
-```
-
-Future work may include richer adapters or optional visual evidence. They are not part of the current stable public path.
-
-## Documentation
-
-- [Installation](./docs/install.md)
-- [Agent Usage](./docs/agent-integration.md)
-- [Recording Data Contract](./docs/recording-data-contract.md)
-- [Privacy](./docs/privacy.md)
-- [Release Checklist](./docs/release-checklist.md)
-- [Contributing](./CONTRIBUTING.md)
-
----
-
-# 简体中文
-
-<p align="center">
-  <a href="#open-recordreplay">English</a> | 简体中文
-</p>
+[快速演示](#快速演示) · [按天录制](#持续录制按本地日期归档) · [登录提示](#登录时启动命令行提示) · [安装与排错](./docs/install.md)
 
 Open Record/Replay 用来通过一次真实演示，让 Computer Use Agent 学会一个 macOS 桌面工作流。
 
@@ -282,7 +50,7 @@ flowchart LR
 - 它依赖个人工作区布局或团队内部习惯。
 - 用户演示一次，比写一份很长的操作说明更清楚。
 
-Open Record/Replay 给 Agent 的不是模糊描述，而是一份真实事件证据流。
+Agent 可以从事件中查到用户点击的控件、输入的内容和操作后的界面变化。
 
 ## 可以录制什么
 
@@ -292,7 +60,7 @@ Open Record/Replay 给 Agent 的不是模糊描述，而是一份真实事件证
 - 创建文档并分享链接。
 - 打开网页、搜索内容并播放指定媒体。
 - 在浏览器和桌面 App 之间切换操作。
-- 复现一个没有稳定 API 或 connector 的 UI 流程。
+- 复现一个没有稳定 API 或连接器 的 UI 流程。
 
 录制器可以捕捉：
 
@@ -303,9 +71,9 @@ Open Record/Replay 给 Agent 的不是模糊描述，而是一份真实事件证
 - `keyboard.submit`
 - `selection.changed`
 - App / 窗口归属
-- UI target
+- 界面控件及其标签
 - 选中文件或文本
-- Accessibility tree / diff 上下文
+- 辅助功能树（AX）及其变化
 
 `events.jsonl` 是最关键的证据。截图不是当前核心录制链路的一部分。
 
@@ -375,6 +143,85 @@ skill-inputs/<session-id>/
 
 把这个目录交给当前 Agent 的 Skill 创建流程即可。
 
+## 命令行权限
+
+在仓库根目录执行 `npm ci` 和 `npm run build:native`。命令行直接运行 Swift 可执行文件。文件缺失时自动构建，修改 Swift 源码后请重新构建。默认输出位于当前目录的 `runs/` 和 `skill-inputs/`。
+
+| 操作 | 命令 | 检查结果 |
+| --- | --- | --- |
+| 查看权限与程序路径 | `node bin/orr.js permissions check` | `executable` 和 `launcher` |
+| 只申请截图权限 | `node bin/orr.js permissions request --screen` | `screenCaptureTrusted` |
+| 申请事件录制权限 | `node bin/orr.js permissions request` | `accessibilityTrusted`、`inputMonitoringTrusted` 和 `recorderReady` |
+
+切换到命令行后，旧应用的授权可能不适用。请在实际运行命令的终端中检查权限，并按系统提示确认。截图和事件录制可分别授权。
+
+## 手动全屏截图
+
+在仓库根目录执行一次，截取主显示器的完整画面并输出文件路径。
+
+```bash
+node bin/orr.js screenshot take
+```
+
+按 Mac 本地时间归档，例如 `runs/screenshots/2026-12-21/screenshot_2026-12-21_14-05-09.png`。同一秒重复截图会依次追加 `_001`、`_002` 等后缀。
+
+- 用 `--display 2` 指定第二台显示器，默认编号为 1。一次只截一台显示器。
+- 用 `--out ~/ORR` 将截图保存到 `~/ORR/screenshots/YYYY-MM-DD/`。
+- 截图需要为运行命令的终端或宿主应用开启屏幕录制权限。截图前请检查画面中的私人信息。
+- 截图可单独运行。持续录制和登录提示不会触发截图，图片也不会自动写入事件流或证据包。
+
+## 持续录制，按本地日期归档
+
+`node bin/orr.js record continuous` 启动持续录制，等同于 `record start --daily`。关闭启动命令的终端后录制继续，跨天自动分段。用 `node bin/orr.js record stop` 停止。普通 `record start` 仍使用原来的单会话目录。
+
+如需在每次登录时收到启动提示，单独执行 `node bin/orr.js autostart enable`。登录后在终端输入 `YES` 才开始持续录制。停止当前录制不会移除下次登录提示。要取消提示，执行 `node bin/orr.js autostart disable`。注销、重启或进程异常退出都会中断录制。
+
+```bash
+# 启动一次，保持录制
+node bin/orr.js record continuous --name activity --out runs
+
+# 查看指定日期的录制
+node bin/orr.js session list --date 2026-12-21 --out runs
+
+# 停止最近的录制，也可以把 latest 换成启动时返回的会话 ID
+node bin/orr.js record stop latest --out runs
+```
+
+```text
+runs/sessions/
+├── 2026-12-21/
+│   ├── <会话 ID 1>/events.jsonl
+│   └── <会话 ID 2>/events.jsonl
+└── 2026-12-22/
+    └── <会话 ID 3>/events.jsonl
+```
+
+按 Mac 本地日期切换目录。每段都有独立的会话文件，可按 ID 查看、校验或打包。
+同一天重新启动会新建会话。跨天时菜单栏的 REC 状态标识保持显示，休眠后直接切到唤醒当天。
+录制启停均由命令行控制。普通 `record start` 使用下方目录结构。
+
+录制可能包含输入文字和窗口内容，处理隐私信息前请先停止录制。记录保存在本地，不会自动清理，请留意磁盘空间。
+
+### 登录时启动命令行提示
+
+```bash
+# 启用登录提示
+node bin/orr.js autostart enable
+
+# 分别查看登录配置和当前录制进程
+node bin/orr.js autostart status
+node bin/orr.js record status
+
+# 如需关闭后续登录提示，单独执行下方命令
+# node bin/orr.js autostart disable
+```
+
+自启默认关闭。启用后，当前用户下次登录 macOS 时，LaunchAgent 会打开终端。
+输入 `YES` 后开始按天录制，直接回车或关闭窗口则跳过。菜单栏仅显示录制状态。
+`autostart status` 检查本地配置文件是否存在。关闭自启只移除后续登录提示，
+当前录制请用 `node bin/orr.js record stop` 停止。若启用时指定了 `--out`，
+查询和停止时也需指定同一目录。移动仓库或更换 Node 路径后，请重新执行启用命令。
+
 ## 产物结构
 
 录制输出：
@@ -396,7 +243,7 @@ skill-inputs/<session-id>/
 └── session.json
 ```
 
-`session.json` 记录录制边界、时间和事件路径。`events.jsonl` 是判断用户到底做了什么的 source of truth。
+`session.json` 记录录制边界、时间和事件路径。`events.jsonl` 是还原操作过程的主要依据。
 
 ## Agent 如何接入
 
@@ -423,6 +270,7 @@ Agent 应该通过它理解什么时候开始录制、什么时候停止、如�
 node bin/orr.js permissions check
 node bin/orr.js permissions request
 node bin/orr.js record start --name my-workflow --out runs --request-permissions
+node bin/orr.js record status
 node bin/orr.js record stop latest
 node bin/orr.js session list
 node bin/orr.js session inspect latest
@@ -431,17 +279,17 @@ node bin/orr.js session validate-recording latest
 node bin/orr.js skill prepare latest --runs runs --out skill-inputs
 ```
 
-当前稳定公开路径是：录制、验证、打包 Skill 输入。
+完整命令见 `node bin/orr.js --help`。质量对比方法见[录制数据契约](./docs/recording-data-contract.md)。
 
 ## 环境要求
 
-- macOS。
+- macOS 14 或更高版本。
 - Node.js 18+。
-- Swift toolchain / Xcode Command Line Tools。
-- Accessibility 权限。
-- Input Monitoring 权限。
+- Swift 5.10 或更高版本，运行原生测试需 Swift 6 和 Swift Testing。
+- 辅助功能权限。
+- 输入监控权限。
 
-核心录制器不需要 Screen Recording 权限。
+核心录制器不需要 屏幕录制权限。
 
 ## 隐私
 
@@ -453,11 +301,11 @@ node bin/orr.js skill prepare latest --runs runs --out skill-inputs
 - 选中文本。
 - 文件名。
 - 本地路径。
-- App 和网页里的 Accessibility tree 文本。
+- App 和网页里的 辅助功能树文本。
 
 分享录制前必须先检查内容。不要公开包含密钥、私有文档、客户数据、内部 URL 或个人信息的原始录制。
 
-详见 [Privacy](./docs/privacy.md)。
+详见 [隐私说明](./docs/privacy.md)。
 
 ## 项目状态
 
@@ -484,3 +332,11 @@ macOS 原生录制器
 - [隐私说明](./docs/privacy.md)
 - [发布检查清单](./docs/release-checklist.md)
 - [贡献指南](./CONTRIBUTING.md)
+- [仓库协作规则](./AGENTS.md)
+- [项目架构](./docs/architecture.md)
+- [安全政策](./SECURITY.md)
+- [行为准则](./CODE_OF_CONDUCT.md)
+
+## 判断启动是否成功
+
+真实录制会等待原生进程确认就绪。若启动失败，请查看 [权限与启动排错](docs/install.md#启动诊断)。只有已完成的会话可以打包。包内的 `eventsPath` 相对于包目录，移动整个包后仍可读取。

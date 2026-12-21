@@ -1,105 +1,44 @@
-# Agent Usage
+# Agent 接入指南
 
-Open Record/Replay is designed to be called through local commands.
+[中文首页](../README.md) · [English](en/agent-integration.md) · [技能说明](../skills/open-record-replay/SKILL.md)
 
-The agent does not need to share Codex's Computer Use protocol. Computer Use is the execution layer supplied by the host agent. Open Record/Replay only records the user's demonstrated desktop workflow and produces evidence for that host agent's native skill creator:
+宿主 Agent 需要能执行本地命令、与用户确认演示进度，并具备自己的技能创建流程。桌面操作由宿主执行。Open Record/Replay 负责记录、校验和打包。
 
-```text
-session.json
-events.jsonl
-skill-inputs/<session-id>/
-```
+## 录制一次演示
 
-Use [../skills/open-record-replay/SKILL.md](../skills/open-record-replay/SKILL.md) as the host-agent instruction template. It is the equivalent of the official Record & Replay skill instructions, but mapped to this project's CLI.
-
-## Integration Contract
-
-An agent integration needs:
-
-- Local access to the `orr` CLI.
-- macOS Accessibility/Input Monitoring permission for the native recorder.
-- A way to ask the user to perform a demonstration.
-- A native skill creation mechanism for the host agent.
-- Computer Use-like execution if the generated skill should operate desktop apps.
-
-Use CLI mode when the host agent can run shell commands.
+在仓库根目录执行以下命令。先检查权限和已有录制，确认用户准备好再启动。
 
 ```bash
-orr permissions check
-orr record start --name my-workflow --out runs
+node bin/orr.js permissions check
+node bin/orr.js record status
+node bin/orr.js record start --name my-workflow --out runs
 ```
 
-If `permissions.recorderReady` is false, the agent should run `orr permissions request`, tell the user exactly which macOS permissions are missing, and wait for the user to enable them before starting the recording.
+若 `permissions.recorderReady` 为 `false`，先按[安装说明](install.md)处理权限。启动后保留返回的会话 ID，告知用户菜单栏会显示 REC，结束当前回合并等待用户演示完成。
 
-The agent should then stop its turn and ask the user to perform the workflow. When the user returns:
+用户确认完成后执行下面的命令。多个会话并存时，将 `latest` 替换为本次会话 ID。
 
 ```bash
-orr record stop latest --out runs
-orr session validate-recording latest --out runs
-orr skill prepare latest --runs runs --out skill-inputs
+node bin/orr.js record stop latest --out runs
+node bin/orr.js session validate-recording latest --out runs
+node bin/orr.js skill prepare latest --runs runs --out skill-inputs
 ```
 
-The generated package is:
+逐步检查结果。用户取消时停止对应录制并结束流程。若校验失败，先检查缺失证据，再判断是否需要补录。按天模式跨午夜后，使用 `session list --date YYYY-MM-DD` 找到相关片段，分别验证和打包。避免将整天无关的活动交给宿主。
 
-```text
-skill-inputs/<session-id>/
-├── README.md
-├── events.jsonl
-└── session.json
-```
+## 创建技能
 
-The host agent should read `README.md`, inspect `events.jsonl` as the primary evidence, then invoke its own native skill creator to create, install, and validate the final skill artifact.
+检查 `skill-inputs/<ID>/` 中的 `README.md`、`session.json` 和 `events.jsonl`。打包会复制原始内容，分享前请阅读[隐私说明](privacy.md)。
 
-The core path is Record -> Events -> Skill Evidence Package -> Host-Native Skill Creator.
+- 以事件为依据，按用户意图拆分步骤。每一步写明目标、应用或窗口、证据事件、操作、控件、成功条件和失败处理。
+- 优先使用稳定的控件名称和 AX 角色。只有通用容器或坐标时，请用户澄清关键动作。
+- 把收件人、文件路径、网址、搜索词和消息内容参数化。发送、上传或发布前核实目标，之后验证结果。
+- 将证据包交给宿主原生技能创建工具，例如 Codex 的 `skill-creator`。宿主负责格式、安装位置、发现和验证。没有原生支持时，可将材料作为操作说明，并如实说明交付范围。
 
-## Host Skill Creation
+确认启动命令成功后再请用户演示。仅打包状态为 `completed` 的会话。读取证据包时，相对于包目录解析 `eventsPath`。
 
-The evidence package does not contain a generated workflow summary. This is intentional.
+用户明确要求截图时，可单独运行 `node bin/orr.js screenshot take`，从返回的 `path` 读取图片位置。图片不会自动加入技能包。
 
-Open Record/Replay must not be treated as the final skill authoring layer. It prepares evidence only. The host agent is responsible for calling its own native skill creator because each agent owns different skill schema, install paths, validation rules, discovery metadata, and runtime assumptions.
+录制和截图由 CLI 调用 Swift 可执行文件完成。仅截图时检查 `screenCaptureTrusted`，需要时用 `permissions request --screen` 单独申请。事件录制只检查 `recorderReady`。
 
-Examples:
-
-- Codex integration should hand the package to Codex `skill-creator`.
-- Claude Code integration should hand the package to Claude Code's native skill authoring/install flow.
-- Generic agents without native skill support may consume the package as a runbook input, but should not claim that a host-native skill was created.
-
-The host agent should:
-
-- Treat `events.jsonl` as source of truth.
-- Create the final skill using its own native skill creation mechanism.
-- Break the demonstrated workflow into Computer Use nodes.
-- Parameterize reusable inputs such as file path, recipient, URL, search query, prompt, or message text.
-- Add verification and fallback steps for each side-effect action.
-- Ask the user when a key action is ambiguous.
-
-## Host-Native Skill Output
-
-The final skill artifact is host-owned. Do not force every agent into the same file layout or install path.
-
-When the host's native creator writes Markdown-based skills, prefer content with this shape:
-
-```markdown
----
-name: example-skill
-description: What the skill does and when to use it.
----
-
-# Example Skill
-
-## Inputs
-## Computer Use Workflow
-## Verification
-## Fallbacks
-## Safety Rules
-```
-
-The same evidence package can guide multiple agents, but each final installed skill should be generated by that agent's native creator.
-
-## Safety
-
-- Do not record without explicit user intent.
-- Do not include secrets or private personal data in generated skills.
-- Do not infer unsupported actions from generic AX targets.
-- Confirm destinations before sending messages, uploading files, posting comments, or publishing content.
-- Keep raw `events.jsonl` local unless the user explicitly exports it.
+持续录制使用 `record continuous`，与 `record start --daily` 相同。登录提示单独启用，每次登录需输入 `YES` 确认。用 `record stop` 停止当前录制。

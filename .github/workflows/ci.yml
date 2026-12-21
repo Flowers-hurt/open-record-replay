@@ -28,3 +28,6 @@ jobs:
 
       - name: Build native recorder
         run: npm run build:native
+
+      - name: Test daily recording
+        run: npm run test:native

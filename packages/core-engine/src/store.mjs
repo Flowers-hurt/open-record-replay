@@ -1,8 +1,9 @@
-import { appendFile, mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, readFile, readdir, rename, stat, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
+import { launchRecorder, nativePermissions } from "./nativeRecorder.mjs";
 import { randomUUID } from "node:crypto";
-import { execFile, spawn } from "node:child_process";
+import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 
 const execFileAsync = promisify(execFile);
@@ -24,12 +25,14 @@ export function sessionStatePath(dir) {
 }
 
 export async function ensureDir(dir) {
-  await mkdir(dir, { recursive: true });
+  await mkdir(dir, { recursive: true, mode: 0o700 });
 }
 
 export async function writeJson(file, value) {
   await ensureDir(path.dirname(file));
-  await writeFile(file, `${JSON.stringify(value, null, 2)}\n`, "utf8");
+  const tmp = file + "." + randomUUID();
+  await writeFile(tmp, `${JSON.stringify(value, null, 2)}\n`, { flag: "wx", mode: 0o600 });
+  await rename(tmp, file);
 }
 
 export async function readJson(file) {
@@ -43,30 +46,45 @@ export async function appendEvent(eventsPath, event) {
 
 export async function readEvents(eventsPath) {
   const raw = await readFile(eventsPath, "utf8");
-  return raw
-    .split(/\r?\n/)
-    .filter(Boolean)
-    .map((line) => JSON.parse(line));
+  const events = [];
+  for (const [index, line] of raw.split(/\r?\n/).entries()) {
+    if (!line.trim()) continue;
+    try {
+      const event = JSON.parse(line);
+      if (typeof event?.kind !== "string") throw new Error("Missing event kind");
+      events.push(event);
+    } catch {
+      throw new Error(`Invalid event at ${eventsPath}:${index + 1}`);
+    }
+  }
+  return events;
 }
 
 export async function createSession({
   name = "screen-activity",
   out = "runs",
   recorder = true,
-  preflight = true,
+  daily = false,
   requestPermissions = false
 } = {}) {
-  if (recorder && preflight) {
-    const permissions = await checkNativeMacOSPermissions({ request: requestPermissions });
+  if (recorder && (await recordingStatus(out)).recording) {
+    throw new Error("A recorder is already running in this output directory. Run orr record status.");
+  }
+  let binary;
+  if (recorder) {
+    const permissions = await nativePermissions({ request: requestPermissions });
+    binary = permissions.executable;
     if (!permissions.recorderReady) throw new RecorderPermissionError(permissions);
   }
 
   const runRoot = resolveRunRoot(out);
   const id = randomUUID().toUpperCase();
-  const dir = sessionDir(runRoot, id);
+  const start = new Date();
+  const day = daily ? localDay(start) : null;
+  const dir = day ? path.join(runRoot, "sessions", day, id) : sessionDir(runRoot, id);
   const eventsPath = path.join(dir, "events.jsonl");
   const recordingManifestPath = path.join(dir, "recording_manifest.json");
-  const startedAt = new Date().toISOString();
+  const startedAt = start.toISOString();
   const metadata = {
     endedAt: null,
     endReason: null,
@@ -77,6 +95,7 @@ export async function createSession({
   const session = {
     schema_version: 1,
     kind: "session",
+    ...(daily && { day, series_id: id, initial_events_path: eventsPath }),
     id,
     startedAt,
     endedAt: null,
@@ -107,29 +126,20 @@ export async function createSession({
   });
   if (!recorder) return session;
 
-  const invocation = await recorderInvocation({
-    sessionState: sessionStatePath(dir),
-    eventsPath,
-    manifestPath: recordingManifestPath
-  });
-
-  const recorderProcess = spawn(invocation.command, invocation.args, {
-    cwd: process.cwd(),
-    detached: true,
-    stdio: "ignore"
-  });
-  recorderProcess.unref();
-
-  const updated = {
-    ...session,
-    recorder: {
-      kind: invocation.kind,
-      pid: recorderProcess.pid,
-      started_at: new Date().toISOString()
+  try {
+    await launchRecorder(binary, sessionStatePath(dir), eventsPath, recordingManifestPath);
+    return await readJson(sessionStatePath(dir));
+  } catch (error) {
+    const state = await readJson(sessionStatePath(dir));
+    if (state.status === "recording") {
+      const endedAt = new Date().toISOString();
+      const endReason = "startup_failed";
+      await writeJson(sessionMetadataPath(dir), { ...metadata, endedAt, endReason });
+      await writeJson(sessionStatePath(dir), { ...state, status: "failed", endedAt, endReason,
+        ended_at: endedAt, end_reason: endReason });
     }
-  };
-  await writeJson(sessionStatePath(dir), updated);
-  return updated;
+    throw new Error(state.endReason ?? error.message, { cause: error });
+  }
 }
 
 export class RecorderPermissionError extends Error {
@@ -144,22 +154,75 @@ export class RecorderPermissionError extends Error {
   }
 }
 
-export async function checkNativeMacOSPermissions({ request = false } = {}) {
-  const binary = await buildNativeMacOSRecorder();
-  const { stdout } = await execFileAsync(binary, [request ? "permissions-request" : "permissions-check"], { timeout: 120000 });
-  return JSON.parse(stdout);
+export { nativePermissions as checkNativeMacOSPermissions };
+
+export function matchesRecorderCommand(command, events) {
+  const dir = path.dirname(events);
+  const suffix = "/orr-platform-macos record --session " + sessionStatePath(dir)
+    + " --events " + events + " --manifest " + path.join(dir, "recording_manifest.json");
+  return command.trimEnd().endsWith(suffix);
+}
+
+// A PID in an old session may have been reused after a reboot. Match
+// the original session path even when the recorder has since rotated.
+async function isRecorder(session, out) {
+  const pid = session.recorder?.pid;
+  if (!Number.isSafeInteger(pid) || pid <= 1 || pid === process.pid) return false;
+  const first = !session.initial_events_path && session.series_id && session.series_id !== session.id
+    ? await getSession(session.series_id, out).catch(() => null) : session;
+  const events = session.initial_events_path ?? first?.artifacts?.events_path;
+  if (!events) return false;
+  try {
+    const { stdout } = await execFileAsync("/bin/ps", ["-ww", "-p", String(pid), "-o", "command="]);
+    return matchesRecorderCommand(stdout, events);
+  } catch (error) {
+    if (error.code === 1) return false;
+    throw error;
+  }
+}
+
+export async function recordingStatus(out = "runs") {
+  const sessions = [];
+  for (const session of await listSessions(out)) {
+    if (session.status === "recording" && await isRecorder(session, out)) {
+      sessions.push({ id: session.id, pid: session.recorder.pid, events_path: session.artifacts.events_path });
+    }
+  }
+  return { recording: sessions.length > 0, sessions };
 }
 
 export async function stopSession({ sessionId = "latest", out = "runs" } = {}) {
-  const session = await getSession(sessionId, out);
+  if (sessionId === "latest") {
+    sessionId = (await recordingStatus(out)).sessions[0]?.id ?? sessionId;
+  }
+  let session = await getSession(sessionId, out);
+  // The ID printed at start remains a stop handle across midnight.
+  if (session.series_id && session.status !== "recording") {
+    const active = (await listSessions(out)).find(item =>
+      item.series_id === session.series_id && item.status === "recording");
+    if (active) session = active;
+  }
+  if (session.status !== "recording") return session;
   const dir = path.dirname(session.artifacts.events_path);
   if (session.recorder?.pid) {
+    if (!await isRecorder(session, out)) {
+      throw new Error("No matching recorder process. No signal sent or session files changed.");
+    }
     try {
       process.kill(session.recorder.pid, "SIGTERM");
     } catch {
       // The recorder may already have exited. The session can still be closed.
     }
     await waitForProcessExit(session.recorder.pid, 15000);
+    // The native signal handler finalizes the files.
+    const final = await getSession(session.id, out);
+    if (final.status !== "recording") {
+      if (final.endReason === "day_changed") {
+        const latest = (await listSessions(out)).find(item => item.series_id === final.series_id);
+        return latest ?? final;
+      }
+      return final;
+    }
   }
   const events = await readEvents(session.artifacts.events_path);
   const existingEndedEvent = [...events].reverse().find((event) => event.kind === "session.ended");
@@ -219,21 +282,55 @@ async function waitForProcessExit(pid, timeoutMs) {
       return;
     }
   }
+  throw new Error(`Recorder ${pid} is still running after ${timeoutMs} ms`);
 }
 
-export async function listSessions(out = "runs") {
+const dayPattern = /^\d{4}-\d{2}-\d{2}$/;
+
+export function localDay(date) {
+  return [date.getFullYear(), date.getMonth() + 1, date.getDate()]
+    .map(part => String(part).padStart(2, "0")).join("-");
+}
+
+async function sessionDirectories(root, day) {
+  if (day !== undefined) {
+    const date = new Date(day + "T00:00:00Z");
+    if (!dayPattern.test(day) || !Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== day) {
+      throw new Error("Expected --date YYYY-MM-DD with a valid calendar date");
+    }
+  }
+  const dirs = [];
+  if (!existsSync(root)) return dirs;
+  for (const entry of await readdir(root, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    const dir = path.join(root, entry.name);
+    if (dayPattern.test(entry.name)) {
+      if (day !== undefined && entry.name !== day) continue;
+      for (const child of await readdir(dir, { withFileTypes: true })) {
+        if (child.isDirectory()) dirs.push(path.join(dir, child.name));
+      }
+    } else if (day === undefined) dirs.push(dir);
+  }
+  return dirs;
+}
+
+export async function listSessions(out = "runs", day) {
   const root = path.join(resolveRunRoot(out), "sessions");
-  if (!existsSync(root)) return [];
-  const entries = await readdir(root);
   const sessions = [];
-  for (const entry of entries) {
-    const dir = path.join(root, entry);
+  for (const dir of await sessionDirectories(root, day)) {
     const file = existsSync(sessionStatePath(dir)) ? sessionStatePath(dir) : sessionMetadataPath(dir);
     if (!existsSync(file)) continue;
-    const metadata = await stat(file);
-    sessions.push({ ...normalizeSession(await readJson(file)), metadata_mtime_ms: metadata.mtimeMs });
+    try {
+      const metadata = await stat(file);
+      sessions.push({ ...normalizeSession(await readJson(file), dir), metadata_mtime_ms: metadata.mtimeMs });
+    } catch (error) {
+      if (!(error instanceof SyntaxError || error.code === "INVALID_SESSION" || error.code === "ENOENT")) throw error;
+      console.warn("Skipped unreadable session metadata: " + file);
+    }
   }
-  return sessions.sort((a, b) => b.metadata_mtime_ms - a.metadata_mtime_ms);
+  return sessions.sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt)
+    || Number(b.status === "recording") - Number(a.status === "recording")
+    || b.metadata_mtime_ms - a.metadata_mtime_ms);
 }
 
 export async function getSession(sessionId = "latest", out = "runs") {
@@ -242,29 +339,32 @@ export async function getSession(sessionId = "latest", out = "runs") {
     if (!sessions.length) throw new Error("No sessions found.");
     return sessions[0];
   }
-  const dir = path.join(resolveRunRoot(out), "sessions", sessionId);
+  const root = path.join(resolveRunRoot(out), "sessions");
+  if (!sessionId || path.basename(sessionId) !== sessionId || [".", ".."].includes(sessionId)) {
+    throw new Error("Invalid session ID");
+  }
+  let dir = path.join(root, sessionId);
+  if (!existsSync(dir)) {
+    dir = (await sessionDirectories(root)).find(candidate => path.basename(candidate) === sessionId);
+    if (!dir) throw new Error(`Session not found: ${sessionId}`);
+  }
   const file = existsSync(sessionStatePath(dir)) ? sessionStatePath(dir) : sessionMetadataPath(dir);
   if (!existsSync(file)) throw new Error(`Session not found: ${sessionId}`);
-  return normalizeSession(await readJson(file));
+  return normalizeSession(await readJson(file), dir);
 }
 
-async function recorderInvocation({ sessionState, eventsPath, manifestPath }) {
-  const binary = await buildNativeMacOSRecorder();
-  return {
-    kind: "native-macos-recorder",
-    command: binary,
-    args: ["record", "--session", sessionState, "--events", eventsPath, "--manifest", manifestPath]
-  };
-}
-
-async function buildNativeMacOSRecorder() {
-  const packagePath = path.resolve(process.cwd(), "packages/platform-macos");
-  await execFileAsync("swift", ["build", "--package-path", packagePath], { timeout: 120000 });
-  const { stdout } = await execFileAsync("swift", ["build", "--package-path", packagePath, "--show-bin-path"], { timeout: 120000 });
-  return path.join(stdout.trim(), "orr-platform-macos");
-}
-
-function normalizeSession(session) {
+function normalizeSession(session, dir) {
+  if (session?.id !== path.basename(dir) || (session.artifacts && typeof session.artifacts !== "object")) {
+    throw Object.assign(new Error("Invalid session metadata in " + dir), { code: "INVALID_SESSION" });
+  }
+  // A copied archive can still contain absolute paths from its original machine.
+  session.eventsPath = path.join(dir, "events.jsonl");
+  if (session.artifacts) {
+    session.artifacts.events_path = session.eventsPath;
+    if (session.artifacts.recording_manifest_path) {
+      session.artifacts.recording_manifest_path = path.join(dir, "recording_manifest.json");
+    }
+  }
   if (session.artifacts?.events_path) return session;
   if (!session.eventsPath) return session;
   return {

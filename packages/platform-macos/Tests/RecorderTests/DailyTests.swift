@@ -1,0 +1,46 @@
+import Foundation
+import Testing
+@testable import ORRPlatformMacOS
+
+struct DailyTests {
+    @Test func testMidnightAndWake() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let midnight = Calendar.current.startOfDay(for: Date())
+        let yesterday = NativeRecorder.localDay(midnight.addingTimeInterval(-1))
+        let today = NativeRecorder.localDay(midnight)
+        let dir = root.appendingPathComponent(yesterday).appendingPathComponent("first")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let state = dir.appendingPathComponent("orr_session.json").path
+        let events = dir.appendingPathComponent("events.jsonl")
+        let manifest = dir.appendingPathComponent("recording_manifest.json").path
+        writeJSONObject(["id": "first", "series_id": "first", "status": "recording",
+                         "name": "demo", "day": yesterday], path: state)
+        try Data("{\"id\":1,\"kind\":\"session.started\"}\n".utf8).write(to: events)
+        let recorder = NativeRecorder(sessionPath: state, eventsPath: events.path, manifestPath: manifest)
+        recorder.keyboardBuffer = "before"
+        recorder.keyboardBufferContext = KeyboardContext(app: [:], window: [:], target: [:],
+            timestamp: recorder.timestampParser.string(from: midnight.addingTimeInterval(-1)))
+        recorder.previousWindowTree = "old"
+        recorder.append(["kind": "mouse.click", "timestamp": recorder.timestampParser.string(from: midnight)])
+        #expect(recorder.day == today)
+        #expect(recorder.previousWindowTree == "")
+        #expect(readJSONObject(path: state)?["endReason"] as? String == "day_changed")
+        #expect(readJSONObject(path: manifest)?["event_count"] as? Int == 4)
+        let old = try String(contentsOf: events, encoding: .utf8)
+        #expect(old.contains("before"))
+        #expect(!old.contains("mouse.click"))
+        let newPath = recorder.eventsPath
+        #expect(newPath.contains("/\(today)/"))
+        let rows = try String(contentsOfFile: newPath, encoding: .utf8).split(separator: "\n")
+            .map { try JSONSerialization.jsonObject(with: Data($0.utf8)) as! [String: Any] }
+        #expect(rows.compactMap { $0["kind"] as? String } == ["session.started", "recorder.started", "mouse.click"])
+        #expect(rows.compactMap { $0["id"] as? Int } == [1, 2, 3])
+        recorder.rotateIfNeeded(at: midnight.addingTimeInterval(1))
+        #expect(recorder.eventsPath == newPath)
+        recorder.rotateIfNeeded(at: midnight.addingTimeInterval(86400 * 4))
+        #expect(try FileManager.default.contentsOfDirectory(atPath: root.path).count == 3)
+        #expect(try String(contentsOfFile: recorder.eventsPath, encoding: .utf8).contains("session.started"))
+        #expect(readJSONObject(path: recorder.sessionPath)?["series_id"] as? String == "first")
+    }
+}

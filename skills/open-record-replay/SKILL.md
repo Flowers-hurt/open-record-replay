@@ -1,126 +1,34 @@
 ---
 name: open-record-replay
-description: Record a user-demonstrated macOS workflow with the Open Record/Replay CLI, inspect the captured event stream, prepare a skill evidence package, and hand it to the host agent's native skill creator. Use when the user asks the agent to watch them perform a task, record a workflow, or create/refine a reusable Computer Use skill from a demonstration.
+description: 当用户希望演示 macOS 桌面操作、录制工作流或根据演示创建和改进 Computer Use 技能时，使用 Open Record/Replay CLI 录制、检查事件并将证据包交给宿主的技能创建工具。
 ---
 
 # Open Record/Replay
 
-Use this skill to learn a user-demonstrated macOS workflow through Open Record/Replay.
+在仓库根目录运行命令。仅在用户明确希望录制且已准备好时开始。录制器提供操作证据，最终技能由宿主创建。
 
-Open Record/Replay records evidence. It does not create the final skill by itself. After recording and packaging, invoke the current host agent's native Skill Creator or skill authoring flow.
+## 录制演示
 
-## CLI Mapping
+1. 执行 `node bin/orr.js permissions check`。若 `permissions.recorderReady` 为 `false`，执行 `node bin/orr.js permissions request`，说明缺失的权限，等待用户开启后复查。
+2. 用 `node bin/orr.js record status --out runs` 检查已有录制。避免重复启动或停止其他任务的录制。
+3. 执行 `node bin/orr.js record start --name my-workflow --out runs`，保存返回的 `session_id`。用户需要按天归档时加 `--daily`。登录提示是独立选项，见[安装说明](../../docs/install.md)。
+4. 告知用户菜单栏会显示 REC，请其演示并在完成后告知。结束当前回合，不循环轮询。
+5. 用户确认完成后执行 `node bin/orr.js record stop latest --out runs`。有多个会话时用已保存的 ID 替换 `latest`。用户取消时确认录制已停止，必要时查看会话状态，结束流程并说明不会创建技能。
+6. 执行 `node bin/orr.js session validate-recording latest --out runs`，检查校验结果和失败原因。普通会话位于 `runs/sessions/<ID>/`。按天会话多一层日期目录，跨天时用 `session list --date YYYY-MM-DD` 找到相关 ID，逐段检查和打包。
+7. 执行 `node bin/orr.js skill prepare latest --runs runs --out skill-inputs`。核对返回的包路径和其中的 `README.md`、`session.json`、`events.jsonl`。
 
-The OpenAI Record & Replay tool names map to this project's CLI flow:
+## 解读与交付
 
-```text
-event_stream_start  -> node bin/orr.js record start
-event_stream_stop   -> node bin/orr.js record stop
-metadataPath        -> runs/sessions/<session-id>/session.json
-eventsPath          -> runs/sessions/<session-id>/events.jsonl
-skill handoff       -> node bin/orr.js skill prepare
-```
+`session.json` 提供时间边界和路径。以 `events.jsonl` 为依据，核对应用、窗口、点击、拖拽、输入、提交、选中项和辅助功能树变化。遇到仅有 `AXGroup`、`AXScrollArea` 等通用目标或意图不明的操作，先向用户澄清。
 
-Run commands from the Open Record/Replay repository root unless the user provides another path.
+证据充分时，使用宿主原生技能创建工具生成或改进可发现的技能并验证。除非用户只需要摘要，否则应完成技能交付。按用户目标拆分步骤，优先使用稳定控件，缺少语义目标时再考虑坐标。将收件人、路径、网址、搜索词和消息参数化。发送、上传、创建、保存或发布前核对目标，之后验证结果。
 
-## Recording Workflow
+## 隐私
 
-1. Check permissions first:
+不要在摘要或技能中写入密码、验证码、密钥、证件号、支付信息、个人资料、医疗、法律、人事或客户数据。私人路径和文档名用占位符代替。未经用户明确要求，不外传原始事件。
 
-```bash
-node bin/orr.js permissions check
-```
+等待启动确认后再安排演示。只打包已完成的会话，按包目录解析相对路径 `eventsPath`。
 
-2. If permissions are missing, run:
+录制和截图由 CLI 调用 Swift 可执行文件完成。仅截图时检查 `screenCaptureTrusted`，需要时用 `permissions request --screen` 单独申请。事件录制只检查 `recorderReady`。
 
-```bash
-node bin/orr.js permissions request
-```
-
-Tell the user which macOS permissions are missing and wait for them to enable the permissions before recording.
-
-3. Start recording only when the user is ready:
-
-```bash
-node bin/orr.js record start --name my-workflow --out runs
-```
-
-4. After recording starts, do not poll or wait in a loop. End your turn and ask the user to perform the workflow and tell you when they are done.
-
-5. When the user says they are done, stop the recording:
-
-```bash
-node bin/orr.js record stop latest --out runs
-```
-
-6. Validate the recording:
-
-```bash
-node bin/orr.js session validate-recording latest --out runs
-```
-
-7. Prepare a skill evidence package:
-
-```bash
-node bin/orr.js skill prepare latest --runs runs --out skill-inputs
-```
-
-8. Confirm the package path and inspect the package files:
-
-```text
-skill-inputs/<session-id>/
-├── README.md
-├── events.jsonl
-└── session.json
-```
-
-## If The User Cancels
-
-If the user says they cancelled recording, do not continue to skill creation.
-
-If needed, inspect `session.json` or `orr_session.json` to confirm cancellation, then acknowledge that no skill will be created from that recording.
-
-## Interpreting Events
-
-Treat `events.jsonl` as the primary evidence. `session.json` gives timing and file paths only.
-
-When inspecting events, pay attention to:
-
-- App and window attribution.
-- `window.changed` events.
-- `mouse.click` and `mouse.drag` targets.
-- `keyboard.text_input` and `keyboard.submit` targets.
-- `selection.changed`, selected text, and selected items.
-- AX full-tree or diff payloads.
-
-Do not infer unsupported actions from generic targets such as `AXGroup`, `AXScrollArea`, or low-confidence action clusters. If the workflow is unclear, ask the user what the intended action was.
-
-## Creating Or Refining A Skill
-
-If the recording contains enough evidence to identify a reusable workflow, create or refine a real discoverable skill by using the current host agent's native Skill Creator.
-
-Do not stop at a summary, replay plan, or Markdown runbook unless the user explicitly asks for only that.
-
-When creating the final skill:
-
-- Treat the recording as evidence of the user's intended outcome, not a requirement to reproduce every raw event.
-- Prefer stable app/window/control targets from the event stream.
-- Include verification steps after side-effect actions such as send, upload, create, post, save, or publish.
-- Parameterize reusable inputs such as recipient, file path, URL, search query, prompt, or message text.
-- Avoid coordinate-only instructions unless no semantic target is available.
-- Ask the user when a key action or destination is ambiguous.
-
-## Privacy
-
-Do not include sensitive values from recorded events in summaries or generated skills.
-
-Treat the following as sensitive:
-
-- Passwords.
-- OTPs.
-- API keys or tokens.
-- SSNs, passports, financial account or card numbers.
-- Private personal, medical, legal, HR, or customer data.
-- Private local file paths or document names when not necessary for the workflow shape.
-
-Use placeholders or generic descriptions when the skill needs to mention a sensitive value.
+持续录制使用 `record continuous`，与 `record start --daily` 相同。登录提示单独启用，每次登录需输入 `YES` 确认。用 `record stop` 停止当前录制。

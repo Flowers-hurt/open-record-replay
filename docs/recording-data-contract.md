@@ -1,58 +1,55 @@
-# Recording Data Contract
+# 录制数据契约
 
-The public compatibility target is the observed Codex Record & Replay artifact shape:
+[中文首页](../README.md) · [English](en/recording-data-contract.md)
 
-- A session directory named by UUID.
-- `session.json` with `id`, `startedAt`, `endedAt`, `endReason`, and `eventsPath`.
-- `events.jsonl` as the primary evidence stream.
+## 会话与文件
 
-Screenshots are auxiliary evidence only. They must not be used to claim official Record & Replay parity.
+普通录制使用 `runs/sessions/<UUID>/`。按天录制使用 `runs/sessions/YYYY-MM-DD/<UUID>/`，日期按 Mac 本地时间确定。文件中的时间戳使用 ISO 8601 格式，按日期查找时请注意时区。
 
-## Required Event Strength
+| 文件 | 内容 |
+| --- | --- |
+| `session.json` | 公开元数据，仅含 `id`、`startedAt`、`endedAt`、`endReason` 和 `eventsPath` |
+| `events.jsonl` | 每行一个 JSON 事件，含 `id`、`kind`、`timestamp` 和相应的操作上下文 |
+| `orr_session.json` | 内部状态、进程和文件路径。按天模式另有 `day`、`series_id`、`initial_events_path` |
+| `recording_manifest.json` | 原生录制结束时生成的事件数量、路径及结束信息 |
 
-An official-parity recording must include action-level semantic events when the user performs those actions:
-
-- `window.changed` with full AX tree or AX diff text, not only the window title.
-- `mouse.click` with target role/title/description when available.
-- `mouse.drag` for drag gestures.
-- `keyboard.text_input` and `keyboard.submit` for typed text and submitted input.
-- `selection.changed` with selected target and `selectedItems` for lists/file pickers when available.
-
-For workflows like Feishu sending files, `events.jsonl` should be sufficient to identify the file picker, selected files, click/drag targets, and return to Feishu. Screenshot paths alone are not sufficient.
-
-## Validation
-
-Run:
+跨天后，旧段以 `day_changed` 结束，新段获得独立 UUID，事件编号重新从 1 开始。`series_id` 始终指向首次会话。用首次 ID 可以停止连续录制，但校验和打包只处理指定的单段。
 
 ```bash
-orr session validate-recording <session-id> --out runs
+node bin/orr.js session list --date 2026-12-21
+node bin/orr.js session inspect latest
+node bin/orr.js session events latest
+node bin/orr.js session validate-recording latest
 ```
 
-The validator fails screenshot-first recordings that do not contain action-level semantic events or full-tree/diff-scale AX evidence.
+日期筛选只查日期目录。要检查某一段，请将 `latest` 换成列表中的 ID。长时间录制的事件文件可能很大，`session events` 会读取并打印整个文件。
 
-## Source-Of-Truth Fixtures
+## 如何判断录制质量
 
-The public repo includes sanitized data-quality fixtures:
+查看 `official_record_replay_contract.status`、`failures` 和 `metrics`。校验要求出现会话开始、窗口变化和会话结束事件，至少一种操作事件、鼠标目标、选择信息、键盘事件，以及总长至少 1,000 个字符的 AX 文本。纯键盘或纯鼠标演示也可能缺少其中某项。
 
-- `fixtures/source-of-truth/feishu-file-send`: synthetic sample for sending files in a chat app.
-- `fixtures/source-of-truth/youtube-play-video`: synthetic sample for searching YouTube and starting playback.
+分析具体动作时，检查 `window.changed` 的辅助功能树或差异、点击目标、拖拽起止位置、输入和提交目标，以及 `selection.changed` 的选中项。截图数量和事件总数都不足以说明能否还原操作。
 
-These fixtures preserve the expected event shape and semantic strength without including private user data. Do not judge quality from screenshots or aggregate event count alone; compare semantic evidence quality.
+## 与合成样本比较
 
-Baseline profile:
+```bash
+node bin/orr.js quality sources
+node bin/orr.js quality compare latest --source feishu-file-send
+node bin/orr.js quality compare latest --source youtube-play-video
+node bin/orr.js quality compare --events fixtures/source-of-truth/feishu-file-send/events.jsonl --source feishu-file-send
+```
 
-| Fixture | Events | AX chars | Mouse targets | Drag origin/destination | Selection events | Rich selected items | Keyboard target events | Screenshots |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
+选择与演示相近的样本，查看 `comparison.checks`。对比会检查缺失的事件类型及各项指标。
+
+| 样本 | 事件 | AX 字符 | 鼠标目标 | 拖拽起止 | 选择事件 | 有语义的选中项 | 键盘目标 | 截图 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | `feishu-file-send` | 20 | 128,010 | 4 | 1 | 4 | 4 | 2 | 0 |
 | `youtube-play-video` | 23 | 153,986 | 4 | 0 | 5 | 5 | 6 | 0 |
 
-Use these commands during recorder work:
+## 移动与打包
 
-```bash
-orr quality sources
-orr quality compare <session-id> --source feishu-file-send --out runs
-orr quality compare <session-id> --source youtube-play-video --out runs
-orr quality compare --events /path/to/events.jsonl --source feishu-file-send
-```
+移动已完成的会话时，保留 UUID 目录及其中的文件。读取时按当前目录定位事件和清单。损坏的元数据会在列举时跳过并提示，事件格式错误会报告文件名和行号。打包只接受已完成的会话，输出目录须与原会话分开。包内 `session.json` 仅保留公开字段，`eventsPath` 为相对于包目录的 `events.jsonl`，原始事件内容保持不变。
 
-A candidate recording should be considered weak if it lacks the source event kinds, has shallow AX text, lacks mouse targets, lacks keyboard targets, lacks rich selected items, or uses screenshots as primary evidence.
+截图使用本地时间路径 `runs/screenshots/YYYY-MM-DD/screenshot_YYYY-MM-DD_HH-mm-ss.png`。重名时追加数字后缀。返回的 `captured_at` 使用 UTC，`day` 为本地日期。截图不影响会话编号和质量指标。
+
+持续录制使用 `record continuous`，与 `record start --daily` 相同。登录提示单独启用，每次登录需输入 `YES` 确认。用 `record stop` 停止当前录制。

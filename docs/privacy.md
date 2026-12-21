@@ -1,59 +1,35 @@
-# Privacy
+# 录制与隐私
 
-Open Record/Replay is local-first, but its output can be sensitive.
+[中文首页](../README.md) · [English](en/privacy.md)
 
-## What Gets Written
+## 录制期间
 
-The core recorder writes:
+原生录制器需要辅助功能和输入监控权限。菜单栏 REC 表示录制器正在运行。准备输入密码、验证码或处理私人资料时，先运行 `node bin/orr.js record stop`，再用 `node bin/orr.js record status` 核对当前目录的录制状态。自定义目录需同时指定 `--out`。
 
-- `session.json`: recording boundary metadata.
-- `events.jsonl`: one event per line. This is the primary evidence stream.
-- `orr_session.json`: internal engine state.
-- `recording_manifest.json`: artifact index and event count.
+登录提示默认关闭。启用后，每次登录需在终端输入 `YES` 才开始按天录制。关闭登录提示不会停止当前进程，也不会删除历史记录。
 
-`events.jsonl` may contain UI-derived content, including:
+## 文件内容与保存期限
 
-- App names and bundle identifiers.
-- Window titles.
-- URLs.
-- Typed text and submitted input.
-- Selected text and selected file names.
-- Accessibility tree text and diffs.
-- Mouse, keyboard, drag, and selection targets.
+- `events.jsonl` 可能包含应用标识、窗口标题、网址、输入和提交的文字、快捷键、选中的文本和文件名、操作目标、辅助功能树及其变化。即使没有截图，也可能包含其他可见文档或对话内容。
+- `session.json`、`orr_session.json` 和 `recording_manifest.json` 包含时间、路径、会话状态或进程信息。
+- 普通会话保存在 `runs/sessions/<ID>/`，按天录制会增加日期目录。文件默认保存在本地，不会自动上传或清理。持续录制时请检查剩余磁盘空间。
 
-## What Is Not Uploaded
+## 分享前
 
-Open Record/Replay does not upload recordings by default. Files are written to the local output directory, usually:
+`skill prepare` 会把原始事件复制到 `skill-inputs/<ID>/`。删除原录制后，已生成的副本仍会保留。请分别检查两处文件，尤其是本地路径、密钥、客户资料和内部链接。
 
-```text
-runs/sessions/<session-id>/
+`redaction preview` 只提示部分疑似敏感内容，不会改写文件。建议通过标准输入传入测试文本，避免把真实凭据写进终端历史。
+
+```bash
+printf '%s' '验证码 123456' | node bin/orr.js redaction preview
 ```
 
-The skill evidence package is also local:
+对外分享前请人工检查副本并替换敏感值。发现泄露风险时按[安全政策](../SECURITY.md)联系维护者。
 
-```text
-skill-inputs/<session-id>/
-```
+包内元数据使用相对路径。原始事件仍可能含完整路径和敏感文字。格式错误提示会显示文件路径与行号，分享日志前也请检查路径。
 
-## Before Sharing
+手动截图会保存指定显示器的整个画面，包括通知和其他窗口。图片保存在输出目录的 `screenshots/` 下，不会自动清理或脱敏。请在分享前单独检查。
 
-Before sharing a recording, review:
+录制和截图由 CLI 调用 Swift 可执行文件完成。仅截图时检查 `screenCaptureTrusted`，需要时用 `permissions request --screen` 单独申请。事件录制只检查 `recorderReady`。
 
-- `events.jsonl`
-- `session.json`
-- any optional screenshots or visual evidence if you enabled an experimental screenshot-based recorder
-
-Remove or replace secrets, personal data, private document names, customer names, internal URLs, and local file paths.
-
-## Skill Handoff
-
-`orr skill prepare` copies raw evidence into a package for a host-native skill creator. The receiving agent should use the evidence to create reusable instructions, but it should not copy sensitive values into the final skill. Use placeholders for private values such as recipients, account names, tokens, file paths, and message content.
-
-## Permission Scope
-
-The native macOS recorder requires:
-
-- Accessibility.
-- Input Monitoring.
-
-The core recorder does not require Screen Recording. Screenshot-based recorders or future visual evidence layers may require Screen Recording, but screenshots remain auxiliary evidence.
+持续录制使用 `record continuous`，与 `record start --daily` 相同。登录提示单独启用，每次登录需输入 `YES` 确认。用 `record stop` 停止当前录制。

@@ -1,67 +1,33 @@
-# Public Release Checklist
+# 发布检查清单
 
-Use this before making the repository public or cutting an alpha release.
+[中文首页](../README.md) · [English](en/release-checklist.md)
 
-## Repository Hygiene
+## 仓库与构建
 
-- Confirm `node_modules/` is not committed.
-- Confirm local recordings are not committed:
-  - `runs/`
-  - `skill-inputs/`
-  - `.tmp*/`
-- Confirm `.DS_Store` files are not committed.
-- Confirm all committed fixtures are sanitized and intentionally public.
-- Confirm `package-lock.json` is committed.
+- [ ] 确认已提交锁文件，样本已脱敏，未提交依赖、构建目录、临时文件、录制、证据包或个人配置。
+- [ ] 执行 `npm ci`、`npm run check` 和 `npm run test:native`。确认 Node.js 测试、原生编译和跨天测试通过。
+- [ ] 按 [AGENTS.md](../AGENTS.md) 核对中英文文档和 CLI 帮助，检查链接与示例。
 
-## Verification
+## 在测试用 Mac 上验证
 
-Run:
-
-```bash
-npm ci
-npm run check
-```
-
-On a real macOS desktop, also run:
+使用专门的演示数据，先确认用户同意录制。
 
 ```bash
 node bin/orr.js permissions check
-node bin/orr.js record start --name release-smoke --out runs
-# perform a short workflow
-node bin/orr.js record stop latest --out runs
-node bin/orr.js session validate-recording latest --out runs
-node bin/orr.js skill prepare latest --runs runs --out skill-inputs
+node bin/orr.js record start --daily --name release-smoke --out .tmp-release
+node bin/orr.js record status --out .tmp-release
+# 演示窗口切换、点击、输入和选择操作后再停止
+node bin/orr.js record stop latest --out .tmp-release
+node bin/orr.js session validate-recording latest --out .tmp-release
+node bin/orr.js skill prepare latest --runs .tmp-release --out .tmp-release/packages
 ```
 
-The recording contract should pass for a normal UI demonstration with real user actions.
+- [ ] 核对菜单栏 REC 的出现与消失、日期目录、会话边界、校验结果和证据包内容。
+- [ ] 验证旧目录仍可读取。检查跨天分段、休眠唤醒及同日多次录制。
+- [ ] 在独立测试账户中验证登录提示的启用、跳过、确认和关闭。结束测试后停止录制并恢复原配置。
 
-## Documentation
+## 发布说明
 
-- README explains the CLI-first path.
-- Installation docs mention macOS, Node.js, Swift, Accessibility, and Input Monitoring.
-- Privacy docs explain what `events.jsonl` can contain.
-- Recording data contract documents the expected event stream.
-- Public README presents the CLI-first path only.
+写明当前为 macOS 原生录制器和命令行工具，需辅助功能与输入监控权限。说明原始事件可能含敏感内容，部分 Electron 或网页控件的识别精度有限。技能生成与执行依赖宿主，项目未提供独立的确定性回放引擎。
 
-## Release Positioning
-
-The alpha release should be described as:
-
-```text
-macOS native recorder + CLI-first evidence package toolchain
-```
-
-It should not be described as:
-
-- A Codex plugin.
-- A deterministic UI macro replayer.
-- A workflow interpreter.
-- A final skill generator.
-
-## Known Limitations
-
-- macOS only.
-- Requires user-granted Accessibility and Input Monitoring permissions.
-- Event target precision can still be low for some Electron/WebView/deep browser UI surfaces.
-- Raw recordings may contain sensitive local UI data.
-- Final skill quality depends on the host agent's native skill creator.
+原生代码变更后运行 `npm run build:native`、`npm run test:native` 和 `node bin/orr.js --help`。

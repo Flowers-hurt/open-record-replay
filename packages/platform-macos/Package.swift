@@ -8,6 +8,7 @@ let package = Package(
         .executable(name: "orr-platform-macos", targets: ["ORRPlatformMacOS"])
     ],
     targets: [
-        .executableTarget(name: "ORRPlatformMacOS")
+        .executableTarget(name: "ORRPlatformMacOS"),
+        .testTarget(name: "RecorderTests", dependencies: ["ORRPlatformMacOS"])
     ]
 )
