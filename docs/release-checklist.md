@@ -8,6 +8,8 @@
 - [ ] 执行 `npm ci`、`npm run check` 和 `npm run test:native`。确认 Node.js 测试、原生编译和跨天测试通过。
 - [ ] 按 [AGENTS.md](../AGENTS.md) 核对中英文文档和 CLI 帮助，检查链接与示例。
 
+- [ ] 使用临时 npm 全局目录运行两次 `sh install.sh`，验证首次安装、重复安装和跨目录调用 `orr --help`。
+
 ## 在测试用 Mac 上验证
 
 使用专门的演示数据，先确认用户同意录制。

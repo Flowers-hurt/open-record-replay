@@ -2,9 +2,21 @@
 
 [中文首页](../README.md) · [English](en/install.md)
 
+## 一键初始化
+
+已有代码时，在项目目录运行：
+
+```sh
+sh install.sh
+```
+
+脚本检查 macOS、Node.js、npm 和 Swift，依次执行 `npm ci`、`npm run build:native`、`npm run global:enable` 和 `orr --help`，并确认全局命令指向当前项目。安装不会启动录制、申请系统权限或更改登录项。已有录制进行时，请等录制结束后再安装。
+
+如果缺少 Swift，运行 `xcode-select --install`。如果终端找不到刚链接的命令，执行 `export PATH="$(npm prefix -g)/bin:$PATH"` 后重试。脚本遇错会停止，解决问题后可重新运行。
+
 ## 全局命令
 
-在仓库根目录执行一次 `npm run global:enable`，之后可在任意目录用 `orr` 代替 `node bin/orr.js`。全局命令默认使用仓库内的 `runs/` 和 `skill-inputs/`。显式传入的相对路径（如 `--out runs`）按当前目录解析，跨目录共用默认数据时请省略这些路径参数。
+在仓库根目录执行一次 `sh install.sh`，之后可在任意目录用 `orr` 代替 `node bin/orr.js`。全局命令默认使用仓库内的 `runs/` 和 `skill-inputs/`。显式传入的相对路径（如 `--out runs`）按当前目录解析，跨目录共用默认数据时请省略这些路径参数。
 
 只有执行 `orr update` 时才会检查 Git 上游并尝试快进更新。其他命令不会检查版本。录制期间只检查版本，等录制结束后再运行 `orr update` 安装。这适用于完整录制和仅记录应用切换两种模式，也包括自定义输出目录和跨天会话。有新版暂未安装时，命令返回非零退出码，不停止或重启录制器，也不在录制结束后自动安装。
 
@@ -25,10 +37,7 @@ orr session list
 ```bash
 git clone https://github.com/Flowers-hurt/open-record-replay.git &&
 cd open-record-replay &&
-npm ci &&
-npm run build:native &&
-npm run global:enable &&
-orr --help
+sh install.sh
 ```
 
 以下命令均在仓库根目录执行。`npm run check` 会运行 Node.js 测试并编译原生录制器。单独编译用 `npm run build:native`，运行跨天测试用 `npm run test:native`。

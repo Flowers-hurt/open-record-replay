@@ -4,9 +4,21 @@
 
 Open Record/Replay runs locally on macOS. The CLI is the primary entry point.
 
+## One-command setup
+
+If you already have the code, run this in the repository root.
+
+```sh
+sh install.sh
+```
+
+The script checks macOS, Node.js, npm and Swift, then runs `npm ci`, `npm run build:native`, `npm run global:enable` and `orr --help`. It checks that the command points to this checkout. It leaves recordings, permissions and login settings alone. Wait for any active recording to finish before reinstalling.
+
+If Swift is missing, run `xcode-select --install`. If your shell cannot find the linked command, run `export PATH="$(npm prefix -g)/bin:$PATH"` and retry. The script stops on errors. Run it again after correcting the problem.
+
 ## Global command
 
-After running `npm run global:enable` once in the repository root, use `orr` from any directory in place of `node bin/orr.js`. The linked command defaults to the repository’s `runs/` and `skill-inputs/`. Explicit relative paths such as `--out runs` resolve from the current directory. Omit these flags to share defaults across directories.
+After running `sh install.sh` once in the repository root, use `orr` from any directory in place of `node bin/orr.js`. The linked command defaults to the repository’s `runs/` and `skill-inputs/`. Explicit relative paths such as `--out runs` resolve from the current directory. Omit these flags to share defaults across directories.
 
 Only `orr update` checks the configured Git upstream and fast-forwards the checkout when possible. Other commands skip update checks. During recording, updates are check-only. Run `orr update` again after recording ends. This covers both recording modes, custom output paths and daily rotation. If an update is pending, the command exits nonzero without stopping or restarting the recorder. It does not install later on its own.
 
@@ -33,10 +45,7 @@ This links the checkout using npm. Keep it in place and include `$(npm prefix -g
 ```bash
 git clone https://github.com/Flowers-hurt/open-record-replay.git &&
 cd open-record-replay &&
-npm ci &&
-npm run build:native &&
-npm run global:enable &&
-orr --help
+sh install.sh
 ```
 
 Check recorder permissions before recording:

@@ -25,28 +25,19 @@
 
 You need macOS 14+, Node.js 18+ and Swift 5.10+ (included with Xcode or its Command Line Tools).
 
-**First install** — Paste the entire block into Terminal. When you see `Open Record/Replay CLI`, the installation is complete.
+**First install** — Paste this block into Terminal. The script installs dependencies, builds the recorder, then links and verifies the global command.
 
 ```bash
 git clone https://github.com/Flowers-hurt/open-record-replay.git &&
 cd open-record-replay &&
-npm ci &&
-npm run build:native &&
-npm run global:enable &&
-orr --help
+sh install.sh
 ```
 
-<details>
-<summary>Already downloaded the latest code? Run just these four lines in the project folder</summary>
+**Already have the latest code?** Run this one command in the project folder.
 
 ```bash
-npm ci &&
-npm run build:native &&
-npm run global:enable &&
-orr --help
+sh install.sh
 ```
-
-</details>
 
 You can now run `orr` **from any directory**. Keep the project folder in place. The global command links to it and recordings live there by default. See [installation and troubleshooting](./docs/en/install.md) for help.
 

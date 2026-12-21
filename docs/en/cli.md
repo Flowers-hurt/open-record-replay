@@ -4,7 +4,7 @@
 
 Run from the repository root. Prefix each row with `node bin/orr.js`.
 
-After running `npm run global:enable` once in the repository root, use `orr` from any directory in place of `node bin/orr.js`. The linked command defaults to the repository’s `runs/` and `skill-inputs/`. Explicit relative paths such as `--out runs` resolve from the current directory. Omit these flags to share defaults across directories.
+After running `sh install.sh` once in the repository root, use `orr` from any directory in place of `node bin/orr.js`. The linked command defaults to the repository’s `runs/` and `skill-inputs/`. Explicit relative paths such as `--out runs` resolve from the current directory. Omit these flags to share defaults across directories.
 
 Only `orr update` checks the configured Git upstream and fast-forwards the checkout when possible. Other commands skip update checks. During recording, updates are check-only. Run `orr update` again after recording ends. This covers both recording modes, custom output paths and daily rotation. If an update is pending, the command exits nonzero without stopping or restarting the recorder. It does not install later on its own.
 

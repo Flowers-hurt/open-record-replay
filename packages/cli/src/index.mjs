@@ -159,7 +159,7 @@ function print(value) {
 function printHelp() {
   console.log(`Open Record/Replay CLI
 
-Run npm run global:enable once in the repository to use orr from any directory.
+Run sh install.sh once in the repository to build and link orr for use from any directory.
 Linked orr defaults to runs/ and skill-inputs/ in the repository.
 Explicit relative paths and node bin/orr.js defaults use the current directory.
 

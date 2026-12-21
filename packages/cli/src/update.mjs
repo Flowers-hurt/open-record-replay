@@ -9,7 +9,7 @@ const fetchTimeoutSeconds = 60;
 
 // A running recorder keeps its original arguments across day changes, even
 // for custom output directories and processes started before this upgrade.
-async function recordingInCheckout(root) {
+export async function recordingInCheckout(root) {
   const prefix = path.join(root, "packages/platform-macos/.build") + path.sep;
   let stdout;
   try {

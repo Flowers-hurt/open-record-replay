@@ -25,28 +25,19 @@
 
 需要 macOS 14+、Node.js 18+ 和 Swift 5.10+（随 Xcode 或命令行工具安装）。
 
-**首次安装**，打开终端，复制整段运行。看到 `Open Record/Replay CLI` 就安装好了。
+**首次安装**，打开终端，复制整段运行。脚本会安装依赖、编译录制器、启用并验证全局命令。看到「Open Record/Replay 安装完成」即可。
 
 ```bash
 git clone https://github.com/Flowers-hurt/open-record-replay.git &&
 cd open-record-replay &&
-npm ci &&
-npm run build:native &&
-npm run global:enable &&
-orr --help
+sh install.sh
 ```
 
-<details>
-<summary>已经下载了最新代码？在项目目录里只运行这四行</summary>
+**已有最新代码**，在项目目录里只需一条命令。
 
 ```bash
-npm ci &&
-npm run build:native &&
-npm run global:enable &&
-orr --help
+sh install.sh
 ```
-
-</details>
 
 安装后在**任意目录**都能用 `orr`。请保留项目文件夹，全局命令和默认录制数据都依赖它。安装遇到问题？查看[安装与排错](./docs/install.md)。
 

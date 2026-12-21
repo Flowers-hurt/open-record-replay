@@ -17,6 +17,8 @@ Use this before making the repository public or cutting an alpha release.
 
 ## Verification
 
+Run `sh install.sh` twice with a temporary npm prefix. Check that `orr --help` works outside the checkout.
+
 Run:
 
 ```bash

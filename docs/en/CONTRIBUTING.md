@@ -10,6 +10,8 @@ record -> session.json / events.jsonl -> skill evidence package -> host-native s
 
 ## Development Setup
 
+For a user installation, run `sh install.sh`. The development checks below leave global npm links unchanged.
+
 Requirements:
 
 - macOS 14 or later.

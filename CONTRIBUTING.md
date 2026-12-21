@@ -4,6 +4,8 @@
 
 ## 开发与测试
 
+面向用户的一键安装入口是 `sh install.sh`。下方开发检查命令不会更改 npm 全局链接。
+
 按[安装说明](docs/install.md)准备 macOS、Node.js 和 Swift 环境。在仓库根目录执行以下命令。
 
 ```bash
