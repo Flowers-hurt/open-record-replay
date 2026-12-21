@@ -16,7 +16,7 @@ Use [./skill-guide.md](./skill-guide.md) as the host-agent instruction template.
 
 After running `npm run global:enable` once in the repository root, use `orr` from any directory in place of `node bin/orr.js`. The linked command defaults to the repository’s `runs/` and `skill-inputs/`. Explicit relative paths such as `--out runs` resolve from the current directory. Omit these flags to share defaults across directories.
 
-After each successful global command, `orr` checks the checkout’s Git upstream and fast-forwards when possible. Update messages go to stderr. Run `orr update` to check explicitly or `ORR_NO_UPDATE=1 orr record status` to skip the automatic check. Direct `node bin/orr.js` calls only check when given `update`.
+Only `orr update` checks the configured Git upstream and fast-forwards the checkout when possible. Other commands skip update checks.
 
 ## Integration Contract
 

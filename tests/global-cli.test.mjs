@@ -16,7 +16,7 @@ test("linked orr shares repository defaults and respects explicit relative paths
   await symlink(path.resolve("packages"), path.join(repo, "packages"));
   const orr = path.join(root, "orr");
   await symlink(path.join(repo, "bin/orr.js"), orr);
-  const cli = (cwd, ...args) => JSON.parse(execFileSync(orr, args, { cwd, env: { ...process.env, ORR_NO_UPDATE: "1" } }));
+  const cli = (cwd, ...args) => JSON.parse(execFileSync(orr, args, { cwd }));
   const { session } = cli(root, "record", "start", "--no-recorder");
   assert.equal(session.eventsPath, path.join(repo, "runs/sessions", session.id, "events.jsonl"));
   assert.equal(cli(other, "record", "stop").session.id, session.id);

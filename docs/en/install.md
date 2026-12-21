@@ -8,9 +8,9 @@ Open Record/Replay runs locally on macOS. The CLI is the primary entry point.
 
 After running `npm run global:enable` once in the repository root, use `orr` from any directory in place of `node bin/orr.js`. The linked command defaults to the repository’s `runs/` and `skill-inputs/`. Explicit relative paths such as `--out runs` resolve from the current directory. Omit these flags to share defaults across directories.
 
-After each successful global command, `orr` checks the checkout’s Git upstream and fast-forwards when possible. Update messages go to stderr. Run `orr update` to check explicitly or `ORR_NO_UPDATE=1 orr record status` to skip the automatic check. Direct `node bin/orr.js` calls only check when given `update`.
+Only `orr update` checks the configured Git upstream and fast-forwards the checkout when possible. Other commands skip update checks.
 
-Use a trusted upstream. Updates apply on the next invocation. Tracked edits and diverged branches block fast-forwarding. Automatic failures leave the command result intact. Explicit checks exit nonzero on failure. If prompted, run `npm ci` or `npm run build:native` in the checkout.
+Use a trusted upstream. Updates apply on the next invocation. Tracked edits and diverged branches block fast-forwarding. `orr update` exits nonzero on failure. If prompted, run `npm ci` or `npm run build:native` in the checkout.
 
 ```bash
 orr --help
@@ -24,24 +24,19 @@ This links the checkout using npm. Keep it in place and include `$(npm prefix -g
 
 - macOS 14 or later.
 - Node.js 18+.
-- Swift toolchain / Xcode Command Line Tools.
+- Swift 5.10+ with Xcode or Command Line Tools.
 - Accessibility permission for the native recorder.
 - Input Monitoring permission is required by the default preflight.
 
 ## Install From Source
 
 ```bash
-git clone https://github.com/humblebanana/open-record-replay.git
-cd open-record-replay
-npm install
-npm run check
-npm run test:native  # Swift 6 with Swift Testing
-```
-
-Build the native macOS recorder:
-
-```bash
-npm run build:native
+git clone https://github.com/Flowers-hurt/open-record-replay.git &&
+cd open-record-replay &&
+npm ci &&
+npm run build:native &&
+npm run global:enable &&
+orr --help
 ```
 
 Check recorder permissions before recording:

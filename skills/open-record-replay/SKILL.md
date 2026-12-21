@@ -9,7 +9,7 @@ description: 当用户希望演示 macOS 桌面操作、录制工作流或根据
 
 在仓库根目录执行一次 `npm run global:enable`，之后可在任意目录用 `orr` 代替 `node bin/orr.js`。全局命令默认使用仓库内的 `runs/` 和 `skill-inputs/`。显式传入的相对路径（如 `--out runs`）按当前目录解析，跨目录共用默认数据时请省略这些路径参数。
 
-全局 `orr` 每次成功执行后会检查安装仓库当前分支的 Git 上游，有新提交时自动快进，已是最新版时在终端提示。自动提示写入标准错误。可用 `orr update` 单独检查，或用 `ORR_NO_UPDATE=1 orr record status` 跳过本次自动检查。直接运行 `node bin/orr.js` 仅在指定 `update` 时检查。
+只有执行 `orr update` 时才会检查 Git 上游并尝试快进更新。其他命令不会检查版本。
 
 ## 录制演示
 

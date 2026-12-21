@@ -83,4 +83,4 @@ Run `node bin/orr.js autostart enable --apps-only` to open Terminal and automati
 
 With `capture_mode: "apps_only"`, the recorder samples the foreground app every 0.75 seconds and emits `app.changed` on first observation and changes. Brief switches may be missed. No input tap, AX tree or screenshots are used. App history can be sensitive. Full workflow validation expects additional events.
 
-The linked `orr` command contacts the configured Git upstream after successful commands to fetch updates. It does not push local files. Set `ORR_NO_UPDATE=1` to disable automatic checking.
+Only `orr update` checks the configured Git upstream and fast-forwards the checkout when possible. Other commands skip update checks. The update command does not push local files.

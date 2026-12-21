@@ -165,7 +165,7 @@ Explicit relative paths and node bin/orr.js defaults use the current directory.
 
 Commands:
   orr update  (fetch and fast-forward the configured upstream)
-      Linked orr also checks after successful commands. Skip with ORR_NO_UPDATE=1.
+      Other commands never check for updates.
   orr permissions check
   orr permissions request [--screen]  (request only Screen Recording with --screen)
   orr screenshot take [--display 1] [--out runs/]

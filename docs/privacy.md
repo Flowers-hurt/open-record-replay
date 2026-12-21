@@ -38,4 +38,4 @@ printf '%s' '验证码 123456' | node bin/orr.js redaction preview
 
 在 `capture_mode: "apps_only"` 下，录制器每 0.75 秒检查前台应用，首次观察和变化时写入 `app.changed`。短暂切换可能遗漏。此模式不监听键鼠、不读取 AX 树、不截图。应用使用记录仍可能敏感，且不满足完整工作流校验要求。
 
-全局命令 `orr` 执行成功后会连接已配置的 Git 上游拉取更新，不推送本地文件。可设置 `ORR_NO_UPDATE=1` 关闭自动检查。
+只有执行 `orr update` 时才会检查 Git 上游并尝试快进更新。其他命令不会检查版本。更新命令不会推送本地文件。

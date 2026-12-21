@@ -21,13 +21,6 @@ async function run() {
     return;
   }
   await main(args, linked ? root : undefined);
-  if (linked && process.env.ORR_NO_UPDATE !== "1") {
-    try {
-      console.error((await updateCheckout(root)).message);
-    } catch (error) {
-      console.error("orr 更新提示：" + error.message);
-    }
-  }
 }
 
 run().catch((error) => {

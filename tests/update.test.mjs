@@ -5,10 +5,10 @@ import { copyFile, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-test("linked CLI fast-forwards its own checkout, keeps JSON clean and protects local work", async t => {
+test("only explicit update fetches and fast-forwards the linked checkout, protecting local work", async t => {
   const home = await mkdtemp(path.join(tmpdir(), "orr update-"));
   t.after(() => rm(home, { recursive: true, force: true }));
-  const env = { ...process.env, HOME: home, GIT_CONFIG_NOSYSTEM: "1", ORR_NO_UPDATE: "0" };
+  const env = { ...process.env, HOME: home, GIT_CONFIG_NOSYSTEM: "1" };
   const upstream = path.join(home, "source");
   const repo = path.join(home, "checkout");
   const git = (cwd, ...args) => execFileSync("git", ["-c", "user.name=Test", "-c", "user.email=test@example.org", ...args],
@@ -29,15 +29,21 @@ test("linked CLI fast-forwards its own checkout, keeps JSON clean and protects l
   await symlink(path.join(repo, "bin/orr.js"), command);
   const cli = (args, extra = {}) => spawnSync(command, args, { cwd: upstream, env: { ...env, ...extra }, encoding: "utf8" });
   const status = ["record", "status"];
-  const current = cli(status);
-  assert.match(current.stderr, /已经是最新版/);
-  assert.equal(JSON.parse(current.stdout).recording, false);
   await commit(upstream, "next");
-  assert.equal(cli(status, { ORR_NO_UPDATE: "1" }).stderr, "");
+  for (const args of [status, ["--help"], ["session", "list"], ["autostart", "status"]]) {
+    // Git writes trace output to this file even if the CLI suppresses stderr.
+    const trace = path.join(home, "git.trace");
+    const result = cli(args, { GIT_TRACE: trace });
+    assert.equal(result.status, 0);
+    assert.equal(result.stderr, "");
+    await assert.rejects(readFile(trace), { code: "ENOENT" });
+  }
   const file = path.join(repo, "sample");
   assert.equal(await readFile(file, "utf8"), "first");
-  const updated = cli(status);
-  assert.match(updated.stderr, /已更新到最新版/);
+  assert.equal(git(repo, "rev-parse", "origin/main"), git(repo, "rev-parse", "HEAD"));
+  const updated = cli(["update"]);
+  assert.equal(updated.status, 0);
+  assert.match(updated.stdout, /已更新到最新版/);
   assert.equal(await readFile(file, "utf8"), "next");
   assert.match(cli(["update"]).stdout, /已经是最新版/);
   await commit(upstream, "third");
@@ -48,10 +54,13 @@ test("linked CLI fast-forwards its own checkout, keeps JSON clean and protects l
   assert.equal(await readFile(file, "utf8"), "mine");
   git(repo, "add", "sample");
   git(repo, "commit", "-qm", "local");
-  assert.match(cli(status).stderr, /分叉/);
+  assert.match(cli(["update"]).stderr, /分叉/);
   git(repo, "remote", "set-url", "origin", path.join(home, "missing"));
   const offline = cli(status);
   assert.equal(offline.status, 0);
-  assert.match(offline.stderr, /拉取失败/);
+  assert.equal(offline.stderr, "");
+  const failed = cli(["update"]);
+  assert.equal(failed.status, 1);
+  assert.match(failed.stderr, /拉取失败/);
   assert.equal(JSON.parse(offline.stdout).recording, false);
 });
